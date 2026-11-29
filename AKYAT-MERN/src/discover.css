@@ -149,7 +149,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #718093;
+  color: var(--color-muted);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -166,7 +166,7 @@
   width: 100%;
 }
 .discover-fields input::placeholder {
-  color: #9aa0a5;
+  color: var(--color-muted);
 }
 .discover-find {
   height: 48px;
@@ -193,7 +193,7 @@
 }
 .discover-height span {
   font-size: 12px;
-  color: #778396;
+  color: var(--color-muted);
   font-weight: 700;
 }
 .discover-height button {
@@ -259,7 +259,7 @@
 }
 .discover-section-heading p {
   font-size: 14px;
-  color: #728093;
+  color: var(--color-muted);
   max-width: 450px;
   line-height: 1.5;
 }
@@ -362,7 +362,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #8290a0;
+  color: var(--color-muted);
 }
 .discover-card-footer button {
   border: 0;
@@ -383,7 +383,7 @@
   font-size: 20px;
 }
 .discover-empty p {
-  color: #6b7885;
+  color: var(--color-muted);
   margin: 10px;
 }
 .discover-empty button {
@@ -432,7 +432,7 @@
 }
 .discover-footer span {
   font-weight: 400;
-  color: #7c8a82;
+  color: var(--color-muted);
   font-size: 13px;
 }
 .discover-dialog {
@@ -448,6 +448,9 @@
   background: transparent;
   z-index: 30;
 }
+.discover-dialog::backdrop {
+  background: transparent;
+}
 .discover-dialog-shade {
   position: absolute;
   inset: 0;
@@ -459,6 +462,7 @@
   width: min(560px, calc(100vw - 32px));
   max-height: 90vh;
   overflow: auto;
+  overscroll-behavior: contain;
   border-radius: 14px;
   margin: 5vh auto;
   box-shadow: 0 30px 90px #08241840;
@@ -519,7 +523,7 @@
 }
 .discover-departure small {
   display: block;
-  color: #79867c;
+  color: var(--color-muted);
   margin-top: 3px;
 }
 @media (max-width: 850px) {
@@ -588,10 +592,6 @@
   }
   .discover-fields label:first-child {
     grid-column: span 2;
-  }
-  .discover-fields input,
-  .discover-fields select {
-    font-size: 15px;
   }
   .discover-fields label > span {
     font-size: 10px;

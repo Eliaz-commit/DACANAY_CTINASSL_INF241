@@ -130,8 +130,13 @@ export function Dialog({ title, onClose, busy, children, footer }) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
+    const opener = document.activeElement;
     dialog.showModal();
-    return () => dialog.close();
+    return () => {
+      dialog.close();
+      // React has already removed the dialog, so the browser can't restore focus on its own.
+      if (opener?.isConnected) opener.focus();
+    };
   }, []);
   return (
     <dialog
@@ -1164,12 +1169,27 @@ const BLANK = {
 
 function ExpeditionForm({ trip, initialTrail, user, navigate, onSave, busy, error }) {
   const editing = Boolean(trip);
-  const [form, setForm] = useState(() => {
+  const [initialForm] = useState(() => {
     if (trip) return { ...trip };
     if (initialTrail == null) return BLANK;
     return { ...BLANK, trail: initialTrail, title: trailName(trails[initialTrail]) };
   });
+  const [form, setForm] = useState(initialForm);
   const [titleTouched, setTitleTouched] = useState(editing);
+  const [discarding, setDiscarding] = useState(false);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initialForm);
+  const leave = () => navigate(editing ? { page: "expedition", id: trip.id } : { page: "expeditions" });
+
+  // Closing or reloading the tab with unsaved changes asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const today = todayISO();
   const trail = form.trail === "" ? null : trails[form.trail];
   const set = (name, value) => setForm((current) => ({ ...current, [name]: value }));
@@ -1198,7 +1218,7 @@ function ExpeditionForm({ trip, initialTrail, user, navigate, onSave, busy, erro
           ...(editing ? [{ label: trip.title, route: { page: "expedition", id: trip.id } }, { label: "Edit" }] : [{ label: "New" }]),
         ]}
         title={editing ? "Edit expedition" : "Create new expedition"}
-        badges={editing ? <StatusPill trip={trip} today={today} /> : <Pill tone="success">Draft</Pill>}
+        badges={editing ? <StatusPill trip={trip} today={today} /> : <Pill tone="neutral">Draft</Pill>}
         description={
           editing
             ? "Update the details hikers need before they head out."
@@ -1209,7 +1229,7 @@ function ExpeditionForm({ trip, initialTrail, user, navigate, onSave, busy, erro
             type="button"
             className="op-btn secondary"
             disabled={busy}
-            onClick={() => navigate(editing ? { page: "expedition", id: trip.id } : { page: "expeditions" })}
+            onClick={() => (dirty ? setDiscarding(true) : leave())}
           >
             Cancel
           </button>
@@ -1465,6 +1485,28 @@ function ExpeditionForm({ trip, initialTrail, user, navigate, onSave, busy, erro
           </aside>
         </form>
       </main>
+      {discarding && (
+        <Dialog
+          title="Discard your changes?"
+          onClose={() => setDiscarding(false)}
+          footer={
+            <>
+              <button type="button" className="op-btn secondary" onClick={() => setDiscarding(false)}>
+                Keep editing
+              </button>
+              <button type="button" className="op-btn danger-solid" onClick={leave}>
+                Discard changes
+              </button>
+            </>
+          }
+        >
+          <p>
+            {editing
+              ? "Your edits to this expedition haven't been saved."
+              : "This new expedition hasn't been saved, not even as a draft."}
+          </p>
+        </Dialog>
+      )}
     </>
   );
 }
@@ -1515,7 +1557,7 @@ function Trails({ navigate }) {
 // ── Portal ───────────────────────────────────────────────────────────────────────
 
 export function OperatorPortal(props) {
-  const { trips, route, navigate, toast } = props;
+  const { trips, route, navigate } = props;
   const byId = (id) => trips.find((t) => t.id === id);
   let page;
   if (route.page === "expeditions") {
@@ -1548,12 +1590,6 @@ export function OperatorPortal(props) {
       onDiscover={props.onDiscover}
     >
       {page}
-      {toast && (
-        <div className="op-toast" role="status">
-          <Check size={18} aria-hidden="true" />
-          {toast}
-        </div>
-      )}
     </Shell>
   );
 }

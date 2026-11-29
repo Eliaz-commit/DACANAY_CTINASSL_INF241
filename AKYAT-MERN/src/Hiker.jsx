@@ -106,11 +106,21 @@ export function TrailPage({ header, trailIndex, trips, user, demo, onBook }) {
     .filter((t) => t.trail === trailIndex && t.status === "Open" && endDate(t) >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
   const firstOpen = departures.find((t) => t.booked < t.capacity && t.date > today);
-  const [selectedId, setSelectedId] = useState(firstOpen?.id ?? null);
+  // Until the hiker picks one, default to the first open departure (trips may load after this page opens).
+  const [pickedId, setSelectedId] = useState(null);
+  const selectedId = pickedId ?? firstOpen?.id ?? null;
   const trip = departures.find((t) => t.id === selectedId) ?? null;
   const seatsLeft = trip ? trip.capacity - trip.booked : 0;
   const bookable = trip && seatsLeft > 0 && trip.date > today && isRealId(trip.id);
   const blocked = user?.role === "operator";
+  // Why a chosen, open departure still can't be booked; shown beside the button, not only further down the page.
+  const reason = !trip || seatsLeft <= 0
+    ? null
+    : blocked
+      ? "Operator accounts can't book."
+      : !isRealId(trip.id)
+        ? "Sample trip. Start the API server to book."
+        : null;
 
   const priceBlock = (
     <div>
@@ -121,6 +131,7 @@ export function TrailPage({ header, trailIndex, trips, user, demo, onBook }) {
             {currency(trip.price)} <span>/ person</span>
           </p>
           <p className="hk-muted">{seatsLeft > 0 ? `${plural(seatsLeft, "seat")} left` : "This trip is full"}</p>
+          {reason && <p className="hk-reason">{reason}</p>}
         </>
       ) : (
         <p className="hk-muted hk-strong">{departures.length ? "Choose a departure" : "No open trips yet"}</p>

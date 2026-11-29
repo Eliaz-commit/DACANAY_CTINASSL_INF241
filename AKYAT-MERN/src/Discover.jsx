@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   BadgeCheck,
   CalendarDays,
@@ -294,8 +294,7 @@ export function Discover({ header, trips, onOperator, onTrail }) {
         AkyatPH <span>Guided climbs in the Philippines</span>
       </footer>
       {selected && (
-        <dialog className="discover-dialog" open aria-labelledby="trail-dialog-title">
-          <div className="discover-dialog-shade" onClick={() => setSelected(null)} />
+        <TrailDialog onClose={() => setSelected(null)}>
           <div className="discover-dialog-content">
             <button
               className="discover-close"
@@ -336,8 +335,37 @@ export function Discover({ header, trips, onOperator, onTrail }) {
               {!tripFor(selected.trail) && <p>No open trips are scheduled yet.</p>}
             </div>
           </div>
-        </dialog>
+        </TrailDialog>
       )}
     </div>
+  );
+}
+
+/** A modal dialog: it traps focus, closes on Escape or a click on the shade, and returns focus on close. */
+function TrailDialog({ onClose, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    const opener = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      // React has already removed the dialog, so the browser can't restore focus on its own.
+      if (opener?.isConnected) opener.focus();
+    };
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="discover-dialog"
+      aria-labelledby="trail-dialog-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="discover-dialog-shade" onClick={onClose} />
+      {children}
+    </dialog>
   );
 }

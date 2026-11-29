@@ -76,12 +76,67 @@ const PAGE_TITLES = {
 
 const startsAtAuth = window.location.hash.startsWith("#reset=") || window.location.hash.startsWith("#google-");
 
+// ── Addresses ── Each view has its own #/ address, so a refresh, a bookmark, or a shared link opens the same page.
+
+/** Views that need a signed-in account, and which role. */
+const NEEDS_ROLE = { book: "hiker", bookings: "hiker", booking: "hiker", operator: "operator" };
+const OPERATOR_PAGES = ["overview", "expeditions", "expedition", "new", "edit", "trails"];
+const HOME = { view: "discover", route: { page: "overview" } };
+
+function toHash(view, route) {
+  switch (view) {
+    case "trail":
+      return `#/trail/${route.trail}`;
+    case "book":
+    case "booking":
+      return `#/${view}/${encodeURIComponent(route.id)}`;
+    case "bookings":
+      return "#/bookings";
+    case "auth":
+      return "#/sign-in";
+    case "operator": {
+      const extra = route.id ?? route.tab ?? route.trail;
+      return `#/operator/${route.page}${extra == null ? "" : "/" + encodeURIComponent(extra)}`;
+    }
+    default:
+      return window.location.pathname;
+  }
+}
+
+/** The view an address points to. Anything unknown opens Discover. */
+function fromHash(hash) {
+  let parts;
+  try {
+    parts = hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+  } catch {
+    return HOME;
+  }
+  const [view, a, b] = parts;
+  const index = (value) => (/^\d+$/.test(value ?? "") && trails[Number(value)] ? Number(value) : null);
+  if (view === "trail" && index(a) !== null) return { view, route: { trail: index(a) } };
+  if ((view === "book" || view === "booking") && a) return { view, route: { id: a } };
+  if (view === "bookings") return { view, route: { page: "overview" } };
+  if (view === "sign-in") return { view: "auth", route: { page: "overview" } };
+  if (view === "operator") {
+    const page = OPERATOR_PAGES.includes(a) ? a : "overview";
+    if (page === "expedition" || page === "edit") return { view, route: b ? { page, id: b } : { page: "expeditions" } };
+    if (page === "expeditions" && b) return { view, route: { page, tab: b } };
+    if (page === "new" && index(b) !== null) return { view, route: { page, trail: index(b) } };
+    return { view, route: { page } };
+  }
+  return HOME;
+}
+
+const initial = startsAtAuth ? { view: "auth", route: { page: "overview" } } : fromHash(window.location.hash);
+
 function App() {
   // siteView: discover | trail | book | bookings | booking | auth | operator.
   // route holds that view's details: { trail }, { id }, or the operator page.
-  const [siteView, setSiteView] = useState(startsAtAuth ? "auth" : "discover");
-  const [route, setRoute] = useState({ page: "overview" });
+  const [siteView, setSiteView] = useState(initial.view);
+  const [route, setRoute] = useState(initial.route);
   const [user, setUser] = useState(null);
+  // While a saved session is being checked, pages that need an account wait instead of bouncing to sign-in.
+  const [restoring, setRestoring] = useState(() => Boolean(sessionStorage.getItem(TOKEN_STORE)));
   const [resetToken, setResetToken] = useState(
     window.location.hash.startsWith("#reset=") ? window.location.hash.slice(7) : "",
   );
@@ -98,12 +153,12 @@ function App() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
 
-  /** Move between views, so the browser's Back button works. */
-  function go(view, nextRoute = route) {
+  /** Move between views and update the address, so Back, refresh, and bookmarks work. */
+  function go(view, nextRoute = route, replace = false) {
     setError("");
     setSiteView(view);
     setRoute(nextRoute);
-    window.history.pushState({ view, route: nextRoute }, "", window.location.pathname);
+    window.history[replace ? "replaceState" : "pushState"]({ view, route: nextRoute }, "", toHash(view, nextRoute));
     window.scrollTo(0, 0);
   }
   const navigate = (nextRoute) => go("operator", nextRoute);
@@ -149,10 +204,10 @@ function App() {
   }
 
   useEffect(() => {
-    if (!startsAtAuth)
-      window.history.replaceState({ view: "discover", route: { page: "overview" } }, "", window.location.pathname);
+    if (!startsAtAuth) window.history.replaceState(initial, "", toHash(initial.view, initial.route));
     const onPop = (event) => {
-      const state = event.state ?? { view: "discover" };
+      // A typed or pasted address has no saved state, so read it from the hash.
+      const state = event.state ?? fromHash(window.location.hash);
       setError("");
       setSiteView(state.view);
       if (state.route) setRoute(state.route);
@@ -194,8 +249,23 @@ function App() {
         sessionStorage.removeItem(TOKEN_STORE);
         setUser(null);
         setMode("demo");
-      });
+      })
+      .finally(() => setRestoring(false));
   }, []);
+
+  // An address for a signed-in page, opened without the right account: sign in first, then come back to it.
+  useEffect(() => {
+    const needs = NEEDS_ROLE[siteView];
+    if (restoring || !needs || user?.role === needs) return;
+    if (user) {
+      go("discover", HOME.route, true);
+      return;
+    }
+    setAuthRole(needs);
+    setAfterAuth({ view: siteView, route });
+    go("auth", route, true);
+    setAuthNotice(needs === "operator" ? "Sign in with your operator account to open the portal." : "Sign in to continue.");
+  }, [restoring, siteView, user]);
 
   // Hiker pages show live seat counts.
   useEffect(() => {
@@ -263,8 +333,9 @@ function App() {
       sessionStorage.setItem(TOKEN_STORE, result.token);
       setBookings([]);
       await startSession(result.user);
-      if (result.user.role === "operator") go("operator", { page: "overview" });
-      else if (afterAuth) go(afterAuth.view, afterAuth.route);
+      if (result.user.role === "operator")
+        go("operator", afterAuth?.view === "operator" ? afterAuth.route : { page: "overview" });
+      else if (afterAuth && afterAuth.view !== "operator") go(afterAuth.view, afterAuth.route);
       else go("discover");
       setAfterAuth(null);
       setAuthNotice("");
@@ -494,7 +565,9 @@ function App() {
       : openAuth(
           "operator",
           null,
-          user ? `You're signed in as ${user.name}, a hiker. Sign in with an operator account to switch.` : "",
+          user
+            ? `You're signed in as ${user.name}, a hiker. Sign in with an operator account to switch.`
+            : "Sign in with your operator account to open the portal.",
         );
   const header = (
     <SiteHeader
@@ -506,16 +579,25 @@ function App() {
     />
   );
   const shownTrips = publicTrips ?? (publicTrips === null ? seedTrips : []);
-  const toastView = toast && (
-    <div className="op-toast" role="status">
-      <Check size={18} aria-hidden="true" />
-      {toast}
+  // One live region for every view, mounted once, so screen readers announce each new message.
+  const toastView = (
+    <div className="op-toast-region" role="status" aria-live="polite">
+      {toast && (
+        <div className="op-toast">
+          <Check size={18} aria-hidden="true" />
+          {toast}
+        </div>
+      )}
     </div>
   );
 
-  if (siteView === "auth")
-    return (
+  let page;
+  if (restoring && NEEDS_ROLE[siteView]) {
+    page = <div className="hk-page">{header}</div>;
+  } else if (siteView === "auth") {
+    page = (
       <Auth
+        onOperator={openOperator}
         key={resetToken || `auth-${authRole}`}
         initialRole={authRole}
         onBack={() => {
@@ -532,9 +614,8 @@ function App() {
         resetToken={resetToken}
       />
     );
-
-  if (siteView === "operator" && user?.role === "operator")
-    return (
+  } else if (siteView === "operator" && user?.role === "operator") {
+    page = (
       <OperatorPortal
         user={user}
         mode={mode}
@@ -545,7 +626,6 @@ function App() {
         busy={busy}
         error={error}
         clearError={() => setError("")}
-        toast={toast}
         loadManifest={loadManifest}
         onSave={submitForm}
         onStatus={changeStatus}
@@ -557,9 +637,7 @@ function App() {
         onDiscover={() => go("discover")}
       />
     );
-
-  let page;
-  if (siteView === "trail" && trails[route.trail]) {
+  } else if (siteView === "trail" && trails[route.trail]) {
     page = (
       <TrailPage
         key={route.trail}

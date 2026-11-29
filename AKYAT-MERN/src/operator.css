@@ -1600,7 +1600,7 @@ textarea.op-input {
 .op-toast {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   left: 16px;
   z-index: 50;
   display: flex;
@@ -1623,7 +1623,7 @@ textarea.op-input {
 @media (min-width: 640px) {
   .op-toast {
     left: auto;
-    bottom: 24px;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
     right: 24px;
   }
 }

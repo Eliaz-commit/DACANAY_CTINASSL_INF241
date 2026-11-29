@@ -45,6 +45,9 @@
 body {
   margin: 0;
   background: var(--color-surface);
+  /* viewport-fit=cover lets the page reach under a phone's notch; keep content clear of it in landscape. */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 h1,

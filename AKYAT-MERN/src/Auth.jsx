@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { BadgeCheck, CircleAlert, FileCheck2, Footprints, MapPin, Mountain, Tent } from "lucide-react";
 import "./auth.css";
 
-export function Auth({ onBack, onSubmit, onForgot, onReset, onGoogle, busy, error, notice, resetToken, initialRole = "hiker" }) {
+export function Auth({ onBack, onOperator, onSubmit, onForgot, onReset, onGoogle, busy, error, notice, resetToken, initialRole = "hiker" }) {
   const [mode, setMode] = useState(resetToken ? "reset" : "signin");
   const [role, setRole] = useState(initialRole);
   const operator = role === "operator";
@@ -19,7 +19,7 @@ export function Auth({ onBack, onSubmit, onForgot, onReset, onGoogle, busy, erro
           </button>
           <nav aria-label="Site navigation">
             <button type="button" onClick={onBack}>Discover</button>
-            <button type="button" onClick={onBack}>For operators</button>
+            <button type="button" onClick={onOperator}>For operators</button>
             <span className="auth-header-current">Sign in</span>
           </nav>
         </div>
@@ -63,7 +63,7 @@ export function Auth({ onBack, onSubmit, onForgot, onReset, onGoogle, busy, erro
           </section>
         </div>
       </main>
-      <footer className="auth-footer"><div><span><Mountain size={18} aria-hidden="true" />AkyatPH</span><p>Guided climbs by verified operators in the Philippines, with permits tracked from LGU endorsement to cleared.</p></div><div><strong>For hikers</strong><button onClick={onBack}>Discover trails</button></div><div><strong>For operators</strong><button onClick={onBack}>Operator portal</button></div></footer>
+      <footer className="auth-footer"><div><span><Mountain size={18} aria-hidden="true" />AkyatPH</span><p>Guided climbs by verified operators in the Philippines, with permits tracked from LGU endorsement to cleared.</p></div><div><strong>For hikers</strong><button type="button" onClick={onBack}>Discover trails</button></div><div><strong>For operators</strong><button type="button" onClick={onOperator}>Operator portal</button></div></footer>
       {privacyOpen && <div className="auth-privacy-overlay" role="presentation" onClick={() => setPrivacyOpen(false)}><section className="auth-privacy-dialog" role="dialog" aria-modal="true" aria-label="Privacy notice" onClick={(event) => event.stopPropagation()}><button className="auth-privacy-close" onClick={() => setPrivacyOpen(false)} aria-label="Close privacy notice">×</button><h2>Privacy notice</h2><p>This local classroom app stores your name, email address, password hash, sessions, and trips in your configured MongoDB database. Passwords are never stored as plain text. The app does not send email; password reset links appear in the local API terminal. If you choose Google sign-in, Google shares your verified name and email with this app. Delete the local database to remove its stored data.</p><button className="auth-submit" onClick={() => setPrivacyOpen(false)}>Close</button></section></div>}
     </div>
   );
