@@ -1,10 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hashPassword, roleOf, tokenHash, validateCredentials, verifyPassword } from "./auth.js";
+import { hashPassword, roleOf, tokenHash, validateCredentials, validateProfile, verifyPassword } from "./auth.js";
 
 test("signup normalizes email and validates fields", () => {
   assert.deepEqual(validateCredentials({ name: "  Eli  ", email: " ELI@Example.com ", password: "password123" }, true), { name: "Eli", email: "eli@example.com", password: "password123", role: "hiker" });
   assert.throws(() => validateCredentials({ name: "", email: "bad", password: "short" }, true));
+});
+test("profile edits normalize name and email and drop everything else", () => {
+  assert.deepEqual(validateProfile({ name: " Bea ", email: " BEA@Example.com ", role: "operator", passwordHash: "x" }), { name: "Bea", email: "bea@example.com" });
+  for (const input of [null, {}, { name: " ", email: "bea@example.com" }, { name: "Bea", email: "bad" }, { name: "x".repeat(81), email: "bea@example.com" }, { name: "Bea", email: { $ne: null } }])
+    assert.throws(() => validateProfile(input));
 });
 test("signup accepts hiker and operator accounts only", () => {
   const base = { name: "Eli", email: "eli@example.com", password: "password123" };

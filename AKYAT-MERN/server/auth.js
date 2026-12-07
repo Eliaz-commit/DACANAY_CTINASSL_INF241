@@ -10,16 +10,30 @@ export const ROLES = ["hiker", "operator"];
 /** Accounts made before roles existed were all operator accounts. */
 export const roleOf = (user) => (ROLES.includes(user?.role) ? user.role : "operator");
 
+function cleanEmail(value) {
+  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (email.length > 254 || !emailPattern.test(email)) throw new Error("Enter a valid email address.");
+  return email;
+}
+function cleanName(value) {
+  const name = typeof value === "string" ? value.trim() : "";
+  if (!name || name.length > 80) throw new Error("Enter a name up to 80 characters.");
+  return name;
+}
+
+/** The account details a hiker can edit. */
+export function validateProfile(input) {
+  return { name: cleanName(input?.name), email: cleanEmail(input?.email) };
+}
+
 export function validateCredentials(input, signup = false) {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new Error("Enter your email and password.");
-  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  const email = cleanEmail(input.email);
   const password = input.password;
-  const name = typeof input.name === "string" ? input.name.trim() : "";
-  if (email.length > 254 || !emailPattern.test(email)) throw new Error("Enter a valid email address.");
   if (typeof password !== "string" || password.length < 8 || password.length > 128)
     throw new Error("Password must be 8 to 128 characters.");
-  if (signup && (!name || name.length > 80)) throw new Error("Enter a name up to 80 characters.");
+  const name = signup ? cleanName(input.name) : "";
   const role = input.role ?? "hiker";
   if (signup && !ROLES.includes(role)) throw new Error("Choose a hiker or operator account.");
   return { email, password, ...(signup ? { name, role } : {}) };

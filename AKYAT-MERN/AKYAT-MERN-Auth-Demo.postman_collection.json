@@ -1,0 +1,171 @@
+{
+ "info": {
+  "name": "AKYAT MERN — Sign up and Log in Demo",
+  "description": "Sign up and log in one operator and one hiker. Send 1 to 4 in order. MongoDB and npm run server must be running. Each email can sign up only once: before demoing again, change email and hikerEmail in Variables to unused addresses.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "variable": [
+  {
+   "key": "baseUrl",
+   "value": "http://127.0.0.1:4100"
+  },
+  {
+   "key": "email",
+   "value": "operator.demo2@example.com"
+  },
+  {
+   "key": "hikerEmail",
+   "value": "hiker.demo2@example.com"
+  },
+  {
+   "key": "password",
+   "value": "hiking123"
+  },
+  {
+   "key": "token",
+   "value": ""
+  },
+  {
+   "key": "hikerToken",
+   "value": ""
+  }
+ ],
+ "item": [
+  {
+   "name": "1. POST Sign up (operator)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{baseUrl}}/api/auth/signup",
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"name\": \"Elijah Ashby Dacanay\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"operator\"\n}",
+     "options": {
+      "raw": {
+       "language": "json"
+      }
+     }
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+       "if (pm.response.code === 201) pm.collectionVariables.set(\"token\", pm.response.json().token);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "2. POST Log in (operator)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{baseUrl}}/api/auth/login",
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+     "options": {
+      "raw": {
+       "language": "json"
+      }
+     }
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+       "if (pm.response.code === 200) pm.collectionVariables.set(\"token\", pm.response.json().token);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "3. POST Sign up (hiker)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{baseUrl}}/api/auth/signup",
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"name\": \"Bea Ramirez\",\n  \"email\": \"{{hikerEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"hiker\"\n}",
+     "options": {
+      "raw": {
+       "language": "json"
+      }
+     }
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+       "if (pm.response.code === 201) pm.collectionVariables.set(\"hikerToken\", pm.response.json().token);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "4. POST Log in (hiker)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{baseUrl}}/api/auth/login",
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"email\": \"{{hikerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+     "options": {
+      "raw": {
+       "language": "json"
+      }
+     }
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "type": "text/javascript",
+      "exec": [
+       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+       "if (pm.response.code === 200) pm.collectionVariables.set(\"hikerToken\", pm.response.json().token);"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

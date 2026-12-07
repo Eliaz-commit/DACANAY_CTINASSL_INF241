@@ -7,7 +7,7 @@ import "./base.css";
 import { Discover } from "./Discover";
 import { Auth } from "./Auth";
 import { OperatorPortal, trailName } from "./Operator";
-import { BookPage, BookingDetail, MyBookings, SiteHeader, TrailPage } from "./Hiker";
+import { AccountPage, BookPage, BookingDetail, MyBookings, SiteHeader, TrailPage } from "./Hiker";
 
 const STORE = "akyat-activity-trips-v1";
 const TOKEN_STORE = "akyat-activity-session";
@@ -79,7 +79,7 @@ const startsAtAuth = window.location.hash.startsWith("#reset=") || window.locati
 // ── Addresses ── Each view has its own #/ address, so a refresh, a bookmark, or a shared link opens the same page.
 
 /** Views that need a signed-in account, and which role. */
-const NEEDS_ROLE = { book: "hiker", bookings: "hiker", booking: "hiker", operator: "operator" };
+const NEEDS_ROLE = { book: "hiker", bookings: "hiker", booking: "hiker", account: "hiker", operator: "operator" };
 const OPERATOR_PAGES = ["overview", "expeditions", "expedition", "new", "edit", "trails"];
 const HOME = { view: "discover", route: { page: "overview" } };
 
@@ -92,6 +92,8 @@ function toHash(view, route) {
       return `#/${view}/${encodeURIComponent(route.id)}`;
     case "bookings":
       return "#/bookings";
+    case "account":
+      return "#/account";
     case "auth":
       return "#/sign-in";
     case "operator": {
@@ -115,7 +117,7 @@ function fromHash(hash) {
   const index = (value) => (/^\d+$/.test(value ?? "") && trails[Number(value)] ? Number(value) : null);
   if (view === "trail" && index(a) !== null) return { view, route: { trail: index(a) } };
   if ((view === "book" || view === "booking") && a) return { view, route: { id: a } };
-  if (view === "bookings") return { view, route: { page: "overview" } };
+  if (view === "bookings" || view === "account") return { view, route: { page: "overview" } };
   if (view === "sign-in") return { view: "auth", route: { page: "overview" } };
   if (view === "operator") {
     const page = OPERATOR_PAGES.includes(a) ? a : "overview";
@@ -130,7 +132,7 @@ function fromHash(hash) {
 const initial = startsAtAuth ? { view: "auth", route: { page: "overview" } } : fromHash(window.location.hash);
 
 function App() {
-  // siteView: discover | trail | book | bookings | booking | auth | operator.
+  // siteView: discover | trail | book | bookings | booking | account | auth | operator.
   // route holds that view's details: { trail }, { id }, or the operator page.
   const [siteView, setSiteView] = useState(initial.view);
   const [route, setRoute] = useState(initial.route);
@@ -290,6 +292,7 @@ function App() {
       book: "Book a trip",
       bookings: "My bookings",
       booking: "Booking",
+      account: "My account",
     };
     document.title =
       siteView === "operator"
@@ -426,6 +429,38 @@ function App() {
     } catch (e) {
       fail(e);
       return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveAccount(form) {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await request("/api/auth/me", { method: "PUT", body: form });
+      setUser(result.user);
+      setToast("Account updated.");
+      return result.user;
+    } catch (e) {
+      fail(e);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteAccount() {
+    setBusy(true);
+    setError("");
+    try {
+      await request("/api/auth/me", { method: "DELETE" });
+      // The server already ended every session, so logout only has to clear this tab.
+      sessionStorage.removeItem(TOKEN_STORE);
+      await logout();
+      setToast("Your account was deleted.");
+    } catch (e) {
+      fail(e);
     } finally {
       setBusy(false);
     }
@@ -675,7 +710,21 @@ function App() {
         loading={bookingsLoading}
         onOpen={(b) => go("booking", { id: b.id })}
         onFind={() => go("discover")}
+        onAccount={() => go("account")}
         onLogout={logout}
+      />
+    );
+  } else if (siteView === "account" && user?.role === "hiker") {
+    page = (
+      <AccountPage
+        header={header}
+        user={user}
+        busy={busy}
+        error={error}
+        clearError={() => setError("")}
+        onSave={saveAccount}
+        onDelete={deleteAccount}
+        onBack={() => go("bookings")}
       />
     );
   } else if (siteView === "booking" && user?.role === "hiker") {

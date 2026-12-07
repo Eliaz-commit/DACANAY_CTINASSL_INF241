@@ -12,6 +12,7 @@ import {
   Plus,
   ShieldCheck,
   Ticket,
+  UserRound,
   Users,
 } from "lucide-react";
 import { MAX_PARTY } from "../server/validation.js";
@@ -502,7 +503,7 @@ function BookingCard({ booking, onOpen, today }) {
   );
 }
 
-export function MyBookings({ header, user, bookings, loading, onOpen, onFind, onLogout }) {
+export function MyBookings({ header, user, bookings, loading, onOpen, onFind, onAccount, onLogout }) {
   const today = todayISO();
   const upcoming = bookings.filter((b) => bookingState(b, today).label === "Confirmed");
   const rest = bookings.filter((b) => bookingState(b, today).label !== "Confirmed");
@@ -515,10 +516,16 @@ export function MyBookings({ header, user, bookings, loading, onOpen, onFind, on
             <h1 className="hk-h1">My bookings</h1>
             <p className="hk-muted">Signed in as {user.name}. Your trips with AkyatPH operators.</p>
           </div>
-          <button type="button" className="op-btn secondary sm" onClick={onLogout}>
-            <LogOut size={16} aria-hidden="true" />
-            Sign out
-          </button>
+          <div className="hk-head-actions">
+            <button type="button" className="op-btn secondary sm" onClick={onAccount}>
+              <UserRound size={16} aria-hidden="true" />
+              My account
+            </button>
+            <button type="button" className="op-btn secondary sm" onClick={onLogout}>
+              <LogOut size={16} aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
         </div>
         {bookings.length === 0 ? (
           <EmptyState
@@ -566,6 +573,139 @@ export function MyBookings({ header, user, bookings, loading, onOpen, onFind, on
         )}
       </main>
       <SiteFooter />
+    </div>
+  );
+}
+
+// ── My account ──────────────────────────────────────────────────────────────────
+
+export function AccountPage({ header, user, busy, error, clearError, onSave, onDelete, onBack }) {
+  const [form, setForm] = useState({ name: user.name, email: user.email });
+  const [confirm, setConfirm] = useState(false);
+  const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+  const closeConfirm = () => {
+    clearError();
+    setConfirm(false);
+  };
+
+  return (
+    <div className="hk-page">
+      {header}
+      <main className="hk-wrap narrow">
+        <div>
+          <button type="button" className="hk-back" onClick={onBack}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            My bookings
+          </button>
+          <h1 className="hk-h1">My account</h1>
+        </div>
+        <section className="op-card pad">
+          <h2 className="hk-h2">Your details</h2>
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              // Show what was saved: the server trims the name and lowercases the email.
+              const saved = await onSave(form);
+              if (saved) setForm({ name: saved.name, email: saved.email });
+            }}
+          >
+            <div className="hk-hikers">
+              <div className="op-field">
+                <label htmlFor="account-name">Full name</label>
+                <input
+                  id="account-name"
+                  name="name"
+                  className="op-input"
+                  autoComplete="name"
+                  value={form.name}
+                  onChange={update}
+                  maxLength={80}
+                  required
+                />
+              </div>
+              <div className="op-field">
+                <label htmlFor="account-email">Email address</label>
+                <input
+                  id="account-email"
+                  name="email"
+                  type="email"
+                  className="op-input"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={form.email}
+                  onChange={update}
+                  maxLength={254}
+                  required
+                />
+              </div>
+            </div>
+            <p className="hk-fine" style={{ marginTop: 16 }}>
+              You sign in with this email. Names on bookings you already made stay as they are.
+            </p>
+            {error && !confirm && (
+              <p className="op-form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <button
+              type="submit"
+              className="op-btn primary"
+              style={{ marginTop: 16 }}
+              disabled={busy || (form.name === user.name && form.email === user.email)}
+            >
+              {busy && !confirm ? "Saving…" : "Save changes"}
+            </button>
+          </form>
+        </section>
+        <section className="op-card pad">
+          <h2 className="hk-h2">Delete account</h2>
+          <p className="hk-body">
+            This removes your account for good. Cancel any booking on a trip that hasn&apos;t finished first.
+          </p>
+          <button
+            type="button"
+            className="op-btn danger"
+            style={{ marginTop: 16 }}
+            disabled={busy}
+            onClick={() => {
+              clearError();
+              setConfirm(true);
+            }}
+          >
+            Delete my account
+          </button>
+        </section>
+      </main>
+      <SiteFooter />
+
+      {confirm && (
+        <Dialog
+          title="Delete your account?"
+          busy={busy}
+          onClose={closeConfirm}
+          footer={
+            <>
+              <button type="button" className="op-btn secondary" disabled={busy} onClick={closeConfirm}>
+                Keep my account
+              </button>
+              <button type="button" className="op-btn danger-solid" disabled={busy} onClick={onDelete}>
+                {busy ? "Deleting…" : "Delete my account"}
+              </button>
+            </>
+          }
+        >
+          <p>
+            The account for <strong>{user.email}</strong> will be deleted and you&apos;ll be signed out. Operators keep
+            the records of your past and cancelled bookings. This can&apos;t be undone.
+          </p>
+          {error && (
+            <p className="op-form-error" role="alert" style={{ marginTop: 0 }}>
+              {error}
+            </p>
+          )}
+        </Dialog>
+      )}
     </div>
   );
 }

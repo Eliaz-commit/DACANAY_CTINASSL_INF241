@@ -1,7 +1,7 @@
 {
  "info": {
   "name": "AKYAT MERN Activity — Accounts, Trips, and Bookings",
-  "description": "Run the requests in order. Change email and hikerEmail to unused addresses before re-running the sign-ups, and set password. MongoDB and npm run server must be running.",
+  "description": "Requests 1-4 sign up and log in both accounts (operator and hiker); run them first. Then run 5-14 in order for trips and bookings, and 15-16 to edit and delete the hiker account. Change email and hikerEmail to unused addresses before re-running the sign-ups, and set password. MongoDB and npm run server must be running.",
   "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
  },
  "variable": [
@@ -94,7 +94,61 @@
    ]
   },
   {
-   "name": "3. GET My trips",
+   "name": "3. POST Sign up (hiker)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{baseUrl}}/api/auth/signup",
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"name\": \"Bea Ramirez\",\n  \"email\": \"{{hikerEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"hiker\"\n}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "if (pm.response.code === 201) pm.collectionVariables.set('hikerToken', pm.response.json().token);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "4. POST Log in (hiker)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{baseUrl}}/api/auth/login",
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"email\": \"{{hikerEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "if (pm.response.code === 200) pm.collectionVariables.set('hikerToken', pm.response.json().token);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "5. GET My trips",
    "request": {
     "method": "GET",
     "header": [],
@@ -112,7 +166,7 @@
    }
   },
   {
-   "name": "4. POST Create trip",
+   "name": "6. POST Create trip",
    "request": {
     "method": "POST",
     "header": [
@@ -149,7 +203,7 @@
    ]
   },
   {
-   "name": "5. PUT Update trip",
+   "name": "7. PUT Update trip",
    "request": {
     "method": "PUT",
     "header": [
@@ -176,34 +230,7 @@
    }
   },
   {
-   "name": "6. POST Sign up (hiker)",
-   "request": {
-    "method": "POST",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": "{{baseUrl}}/api/auth/signup",
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"name\": \"Bea Ramirez\",\n  \"email\": \"{{hikerEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"hiker\"\n}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "if (pm.response.code === 201) pm.collectionVariables.set('hikerToken', pm.response.json().token);"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "7. GET Open trips (public)",
+   "name": "8. GET Open trips (public)",
    "request": {
     "method": "GET",
     "header": [],
@@ -211,7 +238,7 @@
    }
   },
   {
-   "name": "8. POST Book the trip (hiker)",
+   "name": "9. POST Book the trip (hiker)",
    "request": {
     "method": "POST",
     "header": [
@@ -248,7 +275,7 @@
    ]
   },
   {
-   "name": "9. GET My bookings (hiker)",
+   "name": "10. GET My bookings (hiker)",
    "request": {
     "method": "GET",
     "header": [],
@@ -266,7 +293,7 @@
    }
   },
   {
-   "name": "10. GET Trip manifest (operator)",
+   "name": "11. GET Trip manifest (operator)",
    "request": {
     "method": "GET",
     "header": [],
@@ -284,7 +311,7 @@
    }
   },
   {
-   "name": "11. POST Cancel booking (hiker)",
+   "name": "12. POST Cancel booking (hiker)",
    "request": {
     "method": "POST",
     "header": [
@@ -311,7 +338,7 @@
    }
   },
   {
-   "name": "12. DELETE Trip",
+   "name": "13. DELETE Trip",
    "request": {
     "method": "DELETE",
     "header": [],
@@ -329,7 +356,7 @@
    }
   },
   {
-   "name": "13. GET My trips after deletion",
+   "name": "14. GET My trips after deletion",
    "request": {
     "method": "GET",
     "header": [],
@@ -340,6 +367,51 @@
       {
        "key": "token",
        "value": "{{token}}",
+       "type": "string"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "15. PUT Edit account (hiker)",
+   "request": {
+    "method": "PUT",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": "{{baseUrl}}/api/auth/me",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{hikerToken}}",
+       "type": "string"
+      }
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\n  \"name\": \"Bea R. Santos\",\n  \"email\": \"updated.{{hikerEmail}}\"\n}"
+    }
+   }
+  },
+  {
+   "name": "16. DELETE Account (hiker)",
+   "request": {
+    "method": "DELETE",
+    "header": [],
+    "url": "{{baseUrl}}/api/auth/me",
+    "auth": {
+     "type": "bearer",
+     "bearer": [
+      {
+       "key": "token",
+       "value": "{{hikerToken}}",
        "type": "string"
       }
      ]

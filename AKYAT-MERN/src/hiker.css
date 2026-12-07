@@ -157,6 +157,12 @@ p.hk-muted:has(svg),
   gap: 16px;
 }
 
+.hk-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .hk-meta {
   display: flex;
   flex-wrap: wrap;

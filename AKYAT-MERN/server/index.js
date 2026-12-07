@@ -9,6 +9,7 @@ import {
   roleOf,
   tokenHash,
   validateCredentials,
+  validateProfile,
   verifyPassword,
 } from "./auth.js";
 
@@ -124,6 +125,7 @@ async function requireAuth(req, res, next) {
 const requireRole = (role, message) => (req, res, next) =>
   roleOf(req.user) === role ? next() : res.status(403).json({ error: message });
 const requireOperator = requireRole("operator", "Only operator accounts can manage expeditions.");
+const requireHikerAccount = requireRole("hiker", "Only hiker accounts can be edited or deleted here.");
 const requireHiker = requireRole("hiker", "Only hiker accounts can book trips. Sign in with a hiker account.");
 
 app.post("/api/auth/signup", async (req, res) => {
@@ -186,7 +188,10 @@ app.get("/api/auth/google/callback", async (req, res) => {
     const profile = await profileResponse.json();
     if (!profile.email_verified || !profile.sub || !profile.email) throw new Error("Google email not verified");
     const email = profile.email.toLowerCase();
-    let user = await User.findOne({ $or: [{ googleId: profile.sub }, { email }] }).select("+googleId");
+    // The linked account wins: its email may have been edited, and someone else may now use the old one.
+    let user =
+      (await User.findOne({ googleId: profile.sub }).select("+googleId")) ??
+      (await User.findOne({ email }).select("+googleId"));
     if (user && user.googleId && user.googleId !== profile.sub) throw new Error("Account mismatch");
     if (user) { user.googleId = profile.sub; await user.save(); }
     else user = await User.create({ name: String(profile.name || email).slice(0, 80), email, role: flow.role || "hiker", googleId: profile.sub });
@@ -208,6 +213,27 @@ app.post("/api/auth/google/exchange", async (req, res) => {
   await issueSession(user, res);
 });
 app.get("/api/auth/me", requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));
+app.put("/api/auth/me", requireAuth, requireHikerAccount, async (req, res) => {
+  const { name, email } = validateProfile(req.body);
+  const emailChanged = email !== req.user.email;
+  req.user.set({ name, email });
+  // The unique index on email rejects an address another account uses (409).
+  await req.user.save();
+  // A reset link requested under the old address must not open the account any more.
+  if (emailChanged) await Reset.deleteMany({ userId: req.user._id });
+  res.json({ user: publicUser(req.user) });
+});
+app.delete("/api/auth/me", requireAuth, requireHikerAccount, async (req, res) => {
+  const today = manilaToday();
+  const bookings = await Booking.find({ hiker: req.user._id, status: "Confirmed" }).populate("trip");
+  if (bookings.some((b) => b.trip && tripEndDate(b.trip.date, b.trip.duration) >= today))
+    return res.status(409).json({ error: "You have a booking on a trip that hasn't finished. Cancel it, or wait until the trip ends, then delete your account." });
+  // Past and cancelled bookings stay for the operator's manifest, which shows "Deleted account".
+  await User.deleteOne({ _id: req.user._id });
+  await Session.deleteMany({ userId: req.user._id });
+  await Reset.deleteMany({ userId: req.user._id });
+  res.status(204).end();
+});
 app.post("/api/auth/logout", requireAuth, async (req, res) => {
   await Session.deleteOne({ _id: req.session._id });
   res.status(204).end();

@@ -46,6 +46,7 @@ The type is chosen once, at sign-up. The API enforces it: hikers get **403** fro
 - **Trail page:** photo header, difficulty, elevation, and duration, then **Choose a departure** with every operator's open trips, seats left, and prices. The selected trip shows its operator, meeting point, and notes, and **Book this trip** sits beside it (a bottom bar on phones). Signed-out hikers are sent to sign in and brought back to the booking.
 - **Who's climbing:** pick 1–10 hikers, enter each name as it appears on an ID, check the fare, and confirm.
 - **My bookings:** upcoming bookings, then past and cancelled ones.
+- **My account** (from My bookings): edit your name or email, or delete your account.
 - **Booking page:** reference, status, your party, meeting point, operator, and fare. Cancel it before the trip starts to release the seats.
 
 **Operators**
@@ -65,6 +66,7 @@ The UI says "expedition" like the capstone; the API and database call them trips
 - Seats are taken in one atomic MongoDB update that only matches while the trip is open, hasn't started, and has room, so a trip can't be overbooked even when two hikers book the last seat at once.
 - Booking closes once a trip starts. Hikers can cancel their own booking until then, which releases the seats.
 - Cancelling a trip cancels its bookings, and hikers see it as cancelled by the operator. A trip with confirmed bookings can't go back to draft or be deleted until it is cancelled.
+- A hiker can't delete their account while they have a confirmed booking on a trip that hasn't finished. After deletion, their past and cancelled bookings stay, and the manifest shows "Deleted account".
 - No payment is taken. Totals are what the hikers would pay.
 
 ## API and database
@@ -75,6 +77,8 @@ React calls a Node.js/Express API through Vite's `/api` proxy. Mongoose stores `
 | --- | --- | --- | --- |
 | POST | `/api/auth/signup` | Anyone | Create a hiker or operator account (`role`) |
 | POST | `/api/auth/login` | Anyone | Sign in |
+| PUT | `/api/auth/me` | Hiker | Change your name and email: `{ name, email }` |
+| DELETE | `/api/auth/me` | Hiker | Delete your account and its sessions |
 | GET | `/api/expeditions` | Anyone | Open trips from every operator, soonest first |
 | GET | `/api/expeditions/:id` | Anyone | One open trip |
 | POST | `/api/bookings` | Hiker | Book seats: `{ tripId, hikers: [names] }` |
@@ -90,21 +94,32 @@ React calls a Node.js/Express API through Vite's `/api` proxy. Mongoose stores `
 
 ### Test it in Postman
 
-Run `npm run server` with MongoDB running. Import `AKYAT-MERN.postman_collection.json` from this folder. In the collection's variables, set `password` to at least eight characters, and change `email` and `hikerEmail` to two addresses you haven't signed up with. Then send requests 1–13 in order. The collection saves both tokens, the trip ID, and the booking ID after each successful response.
+Run `npm run server` with MongoDB running. Import `AKYAT-MERN.postman_collection.json` from this folder. In the collection's variables, set `password` to at least eight characters, and change `email` and `hikerEmail` to two addresses you haven't signed up with. The collection saves both tokens, the trip ID, and the booking ID after each successful response.
+
+**Accounts (requests 1–4).** Send these first. They create one account of each type and log in with both.
 
 1. Sign up an operator (`"role": "operator"`). Expect **201** with `user` and `token`.
-2. Log in as the operator. Expect **200** with a new token.
-3. `GET /api/trips` with the operator token. Expect **200** and `[]`.
-4. `POST /api/trips` creates an Open trip. Expect **201**.
-5. `PUT /api/trips/:id` changes its price and seats. Expect **200**.
-6. Sign up a hiker (`"role": "hiker"`). Expect **201**.
-7. `GET /api/expeditions`, with no token, lists the trip with its operator's name.
-8. `POST /api/bookings` with the hiker token books two hikers. Expect **201** with a reference like `AKY-7K2M9Q`.
-9. `GET /api/bookings` with the hiker token lists that booking.
-10. `GET /api/trips/:id/bookings` with the operator token shows it on the manifest.
-11. `POST /api/bookings/:id/cancel` with the hiker token. Expect **200** and `"status": "Cancelled"`.
-12. `DELETE /api/trips/:id` with the operator token. Expect **204**.
-13. `GET /api/trips` confirms removal.
+2. Log in as the operator. Expect **200** with a new token and `"role": "operator"`.
+3. Sign up a hiker (`"role": "hiker"`). Expect **201**.
+4. Log in as the hiker. Expect **200** with a new token and `"role": "hiker"`.
+
+**Trips and bookings (requests 5–14).** Send these in order after requests 1–4.
+
+5. `GET /api/trips` with the operator token. Expect **200** and `[]`.
+6. `POST /api/trips` creates an Open trip. Expect **201**.
+7. `PUT /api/trips/:id` changes its price and seats. Expect **200**.
+8. `GET /api/expeditions`, with no token, lists the trip with its operator's name.
+9. `POST /api/bookings` with the hiker token books two hikers. Expect **201** with a reference like `AKY-7K2M9Q`.
+10. `GET /api/bookings` with the hiker token lists that booking.
+11. `GET /api/trips/:id/bookings` with the operator token shows it on the manifest.
+12. `POST /api/bookings/:id/cancel` with the hiker token. Expect **200** and `"status": "Cancelled"`.
+13. `DELETE /api/trips/:id` with the operator token. Expect **204**.
+14. `GET /api/trips` confirms removal.
+
+**Hiker account (requests 15–16).** Send these last.
+
+15. `PUT /api/auth/me` with the hiker token changes the name and email. Expect **200** with the new details.
+16. `DELETE /api/auth/me` with the hiker token. Expect **204**. The hiker is gone from `users`, and the token stops working.
 
 Requests without a valid token receive **401**; the wrong account type receives **403**. Operators only see their own trips and manifests, and hikers only their own bookings. `GET /api/auth/me` returns the signed-in user, and `POST /api/auth/logout` ends the session. Take screenshots of your own Postman requests and responses for your activity submission.
 
@@ -133,7 +148,7 @@ Verified on 2026-11-25 against a local MongoDB instance:
 
 - 11 unit tests and a production build.
 - Every endpoint, including the 401, 403, 404, and 409 errors, and two hikers booking the last seat at the same time (one succeeds, one gets "This trip is full").
-- All 13 Postman requests, in order.
+- All 14 Postman requests, in order.
 - In the browser: an operator signs up and publishes trips; a signed-out hiker opens a trail, is sent to sign up, books two seats, and sees the booking; the operator's overview shows it within 10 seconds without reloading, and the manifest lists it; the hiker cancels one booking; the operator cancels a trip and the hiker sees it as cancelled by the operator. Checked at desktop and phone widths.
 
 Google sign-in has not been tested end to end because it needs your own OAuth client credentials in `.env`.
