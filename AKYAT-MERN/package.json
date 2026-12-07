@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "server": "node --env-file-if-exists=.env server/index.js",
-    "test": "node --test server/*.test.js"
+    "make-admin": "node --env-file-if-exists=.env server/make-admin.js",
+    "test": "node --test server/*.test.js",
+    "test:api": "node --test --test-timeout=60000 server/test/*.test.js"
   },
   "dependencies": {
     "express": "^5.1.0",

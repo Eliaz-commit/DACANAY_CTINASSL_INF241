@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  Star,
   Trash2,
   Users,
   X,
@@ -35,10 +36,12 @@ import {
   initials,
   plural,
   todayISO,
+  trailPhoto,
   trails,
   tripLength,
   tripStatus,
 } from "./data";
+import { RatingSummary, ReviewCard } from "./Reviews";
 import "./operator.css";
 
 // The operator portal, laid out like the capstone's /operator pages:
@@ -166,10 +169,11 @@ const NAV = [
   { page: "overview", label: "Overview", icon: LayoutGrid },
   { page: "expeditions", label: "Expeditions", icon: Footprints },
   { page: "trails", label: "Trails", icon: MapIcon },
+  { page: "reviews", label: "Reviews", icon: Star },
 ];
 
 /** Which sidebar item a route belongs under. */
-const section = (page) => (page === "trails" ? "trails" : page === "overview" ? "overview" : "expeditions");
+const section = (page) => (["trails", "overview", "reviews"].includes(page) ? page : "expeditions");
 
 function Shell({ user, mode, route, navigate, tripCount, onLogout, onDiscover, children }) {
   const current = section(route.page);
@@ -254,7 +258,7 @@ function Shell({ user, mode, route, navigate, tripCount, onLogout, onDiscover, c
   );
 }
 
-function PageHeader({ crumbs, navigate, title, badges, description, actions }) {
+export function PageHeader({ crumbs, navigate, title, badges, description, actions }) {
   return (
     <header className="op-header">
       {crumbs && (
@@ -982,7 +986,7 @@ function ExpeditionDetail({ trip, mode, navigate, onStatus, onDelete, loadManife
           <div className="op-side">
           <Manifest trip={trip} mode={mode} loadManifest={loadManifest} />
           <section className="op-card">
-            <img className="op-trail-photo" src={`/trails/${trail.image}`} alt={trailName(trail)} />
+            <img className="op-trail-photo" src={trailPhoto(trail)} alt={trailName(trail)} />
             <div className="op-trail-body">
               <h2>{trailName(trail)}</h2>
               <div className="op-chips">
@@ -1140,7 +1144,7 @@ function Section({ icon: Icon, title, description, step, children }) {
   );
 }
 
-function Field({ label, id, hint, children }) {
+export function Field({ label, id, hint, children }) {
   return (
     <div className="op-field">
       <label htmlFor={id}>{label}</label>
@@ -1526,7 +1530,7 @@ function Trails({ navigate }) {
         <div className="op-trail-grid">
           {trails.map((trail, i) => (
             <article key={i} className="op-card op-enter" style={{ "--i": i }}>
-              <img className="op-trail-photo" src={`/trails/${trail.image}`} alt={trailName(trail)} />
+              <img className="op-trail-photo" src={trailPhoto(trail)} alt={trailName(trail)} />
               <div className="op-trail-body">
                 <h3>{trailName(trail)}</h3>
                 <div className="op-chips">
@@ -1575,6 +1579,8 @@ export function OperatorPortal(props) {
     );
   } else if (route.page === "trails") {
     page = <Trails navigate={navigate} />;
+  } else if (route.page === "reviews") {
+    page = <Reviews navigate={navigate} mode={props.mode} error={props.error} loadReviews={props.loadReviews} onReply={props.onReply} />;
   } else {
     page = <Overview {...props} />;
   }
@@ -1589,7 +1595,122 @@ export function OperatorPortal(props) {
       onLogout={props.onLogout}
       onDiscover={props.onDiscover}
     >
+      {props.user?.verified === false && (
+        <p className="op-notice op-verify">
+          Your operator account is waiting for an AkyatPH admin to verify it. Until then you can save drafts; publishing
+          opens once you&apos;re verified.
+        </p>
+      )}
       {page}
     </Shell>
+  );
+}
+
+// ── Reviews (capstone: /operator/reviews) ───────────────────────────────────────
+
+function Reviews({ navigate, mode, error, loadReviews, onReply }) {
+  const [reviews, setReviews] = useState(undefined); // undefined: loading, null: failed
+  const [replying, setReplying] = useState(null); // the review id being answered
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (mode === "database") loadReviews().then(setReviews, () => setReviews(null));
+  }, [mode]);
+  const average = reviews?.length
+    ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10) / 10
+    : 0;
+
+  async function save(review, text) {
+    setSaving(true);
+    const updated = await onReply(review, text);
+    setSaving(false);
+    if (!updated) return;
+    setReviews((current) => current.map((r) => (r.id === updated.id ? updated : r)));
+    setReplying(null);
+  }
+
+  let content;
+  if (mode !== "database")
+    content = <EmptyState title="Reviews need the database">Sign in to your MongoDB workspace to see hikers' reviews.</EmptyState>;
+  else if (reviews === undefined) content = <p className="op-small">Loading reviews…</p>;
+  else if (reviews === null)
+    content = <EmptyState title="Reviews couldn't load">Check that the API server is running, then reload.</EmptyState>;
+  else if (!reviews.length) content = <EmptyState title="No reviews yet">Hikers can review a trip once it ends.</EmptyState>;
+  else
+    content = (
+      <>
+        <RatingSummary rating={average} count={reviews.length} />
+        {reviews.map((r) => (
+          <ReviewCard key={r.id} review={r} showTrip>
+            {replying === r.id ? (
+              <form
+                className="rv-form"
+                style={{ marginTop: 12 }}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  save(r, draft);
+                }}
+              >
+                <label className="rv-label" htmlFor={`reply-${r.id}`}>
+                  Your reply
+                </label>
+                <textarea
+                  id={`reply-${r.id}`}
+                  className="op-input"
+                  rows={3}
+                  maxLength={1000}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                />
+                <div className="rv-actions">
+                  <button type="button" className="op-btn secondary sm" disabled={saving} onClick={() => setReplying(null)}>
+                    Cancel
+                  </button>
+                  {r.reply && (
+                    <button type="button" className="op-btn danger sm" disabled={saving} onClick={() => save(r, "")}>
+                      Remove reply
+                    </button>
+                  )}
+                  <button className="op-btn primary sm" disabled={saving || !draft.trim()}>
+                    {saving ? "Saving…" : "Save reply"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="rv-actions">
+                <button
+                  type="button"
+                  className="op-btn secondary sm"
+                  onClick={() => {
+                    setDraft(r.reply ?? "");
+                    setReplying(r.id);
+                  }}
+                >
+                  {r.reply ? "Edit reply" : "Reply"}
+                </button>
+              </div>
+            )}
+          </ReviewCard>
+        ))}
+      </>
+    );
+
+  return (
+    <>
+      <PageHeader
+        navigate={navigate}
+        crumbs={[{ label: "Operator", route: { page: "overview" } }, { label: "Reviews" }]}
+        title="Reviews"
+        description="What hikers said after your trips. Your reply shows under the review on the trail page."
+      />
+      <main id="op-main" className="op-body">
+        {error && (
+          <p className="op-form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <section className="op-card pad">{content}</section>
+      </main>
+    </>
   );
 }

@@ -8,6 +8,7 @@ import { Discover } from "./Discover";
 import { Auth } from "./Auth";
 import { OperatorPortal, trailName } from "./Operator";
 import { AccountPage, BookPage, BookingDetail, MyBookings, SiteHeader, TrailPage } from "./Hiker";
+import { ADMIN_PAGES, AdminPortal, adminTitle } from "./Admin";
 
 const STORE = "akyat-activity-trips-v1";
 const TOKEN_STORE = "akyat-activity-session";
@@ -72,6 +73,7 @@ const PAGE_TITLES = {
   new: "New expedition",
   edit: "Edit expedition",
   trails: "Trails",
+  reviews: "Reviews",
 };
 
 const startsAtAuth = window.location.hash.startsWith("#reset=") || window.location.hash.startsWith("#google-");
@@ -79,8 +81,8 @@ const startsAtAuth = window.location.hash.startsWith("#reset=") || window.locati
 // ── Addresses ── Each view has its own #/ address, so a refresh, a bookmark, or a shared link opens the same page.
 
 /** Views that need a signed-in account, and which role. */
-const NEEDS_ROLE = { book: "hiker", bookings: "hiker", booking: "hiker", account: "hiker", operator: "operator" };
-const OPERATOR_PAGES = ["overview", "expeditions", "expedition", "new", "edit", "trails"];
+const NEEDS_ROLE = { book: "hiker", bookings: "hiker", booking: "hiker", account: "hiker", operator: "operator", admin: "admin" };
+const OPERATOR_PAGES = ["overview", "expeditions", "expedition", "new", "edit", "trails", "reviews"];
 const HOME = { view: "discover", route: { page: "overview" } };
 
 function toHash(view, route) {
@@ -96,6 +98,8 @@ function toHash(view, route) {
       return "#/account";
     case "auth":
       return "#/sign-in";
+    case "admin":
+      return `#/admin/${route.page}`;
     case "operator": {
       const extra = route.id ?? route.tab ?? route.trail;
       return `#/operator/${route.page}${extra == null ? "" : "/" + encodeURIComponent(extra)}`;
@@ -114,11 +118,13 @@ function fromHash(hash) {
     return HOME;
   }
   const [view, a, b] = parts;
-  const index = (value) => (/^\d+$/.test(value ?? "") && trails[Number(value)] ? Number(value) : null);
+  // Any trail code: the catalog loads from the API after this runs.
+  const index = (value) => (/^\d{1,4}$/.test(value ?? "") ? Number(value) : null);
   if (view === "trail" && index(a) !== null) return { view, route: { trail: index(a) } };
   if ((view === "book" || view === "booking") && a) return { view, route: { id: a } };
   if (view === "bookings" || view === "account") return { view, route: { page: "overview" } };
   if (view === "sign-in") return { view: "auth", route: { page: "overview" } };
+  if (view === "admin") return { view, route: { page: ADMIN_PAGES.includes(a) ? a : "overview" } };
   if (view === "operator") {
     const page = OPERATOR_PAGES.includes(a) ? a : "overview";
     if (page === "expedition" || page === "edit") return { view, route: b ? { page, id: b } : { page: "expeditions" } };
@@ -154,6 +160,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  // Bumped when the trail catalog (a module-level array in data.js) is refilled, to re-render.
+  const [, setTrailsVersion] = useState(0);
 
   /** Move between views and update the address, so Back, refresh, and bookmarks work. */
   function go(view, nextRoute = route, replace = false) {
@@ -170,6 +178,18 @@ function App() {
     setAfterAuth(next);
     go("auth");
     setAuthNotice(notice);
+  }
+
+  /** Refill the trail catalog from the API. Without the API, the sample catalog in data.js stays. */
+  async function loadTrails() {
+    try {
+      const list = await request("/api/trails");
+      trails.length = 0;
+      for (const trail of list) trails[trail.code] = trail;
+      setTrailsVersion((v) => v + 1);
+    } catch {
+      /* Keep the sample catalog. */
+    }
   }
 
   async function loadPublic() {
@@ -202,7 +222,7 @@ function App() {
   async function startSession(account) {
     setUser(account);
     if (account.role === "operator") await loadOperator();
-    else await loadBookings();
+    else if (account.role === "hiker") await loadBookings();
   }
 
   useEffect(() => {
@@ -215,6 +235,7 @@ function App() {
       if (state.route) setRoute(state.route);
     };
     window.addEventListener("popstate", onPop);
+    loadTrails();
     loadPublic();
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -237,6 +258,7 @@ function App() {
           sessionStorage.setItem(TOKEN_STORE, result.token);
           await startSession(result.user);
           if (result.user.role === "operator") go("operator", { page: "overview" });
+          else if (result.user.role === "admin") go("admin", { page: "overview" });
           else go("discover");
         })
         .catch((e) => setError(e.message));
@@ -295,7 +317,9 @@ function App() {
       account: "My account",
     };
     document.title =
-      siteView === "operator"
+      siteView === "admin"
+        ? `${adminTitle(route.page)} · AkyatPH`
+        : siteView === "operator"
         ? `${PAGE_TITLES[route.page] ?? "Operator portal"} · AkyatPH`
         : siteView === "discover"
           ? "Discover trails · AkyatPH"
@@ -338,7 +362,9 @@ function App() {
       await startSession(result.user);
       if (result.user.role === "operator")
         go("operator", afterAuth?.view === "operator" ? afterAuth.route : { page: "overview" });
-      else if (afterAuth && afterAuth.view !== "operator") go(afterAuth.view, afterAuth.route);
+      else if (result.user.role === "admin")
+        go("admin", afterAuth?.view === "admin" ? afterAuth.route : { page: "overview" });
+      else if (afterAuth && !["operator", "admin"].includes(NEEDS_ROLE[afterAuth.view])) go(afterAuth.view, afterAuth.route);
       else go("discover");
       setAfterAuth(null);
       setAuthNotice("");
@@ -466,7 +492,58 @@ function App() {
     }
   }
 
+  /** Post a new review, or save changes to the hiker's existing one. */
+  async function saveReview(booking, form) {
+    setBusy(true);
+    setError("");
+    try {
+      const editing = Boolean(booking.review);
+      const review = await request(editing ? `/api/reviews/${booking.review.id}` : `/api/bookings/${booking.id}/review`, {
+        method: editing ? "PUT" : "POST",
+        body: form,
+      });
+      setBookings((current) => current.map((b) => (b.id === booking.id ? { ...b, review } : b)));
+      loadTrails();
+      setToast(editing ? "Review saved." : "Thanks! Your review is on the trail page.");
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteReview(booking) {
+    setBusy(true);
+    setError("");
+    try {
+      await request(`/api/reviews/${booking.review.id}`, { method: "DELETE" });
+      setBookings((current) => current.map((b) => (b.id === booking.id ? { ...b, review: null } : b)));
+      loadTrails();
+      setToast("Review deleted.");
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // ── Operators ──
+
+  async function replyToReview(review, reply) {
+    setError("");
+    try {
+      const updated = await request(`/api/operator/reviews/${review.id}/reply`, { method: "PUT", body: { reply } });
+      setToast(reply.trim() ? "Reply posted." : "Reply removed.");
+      return updated;
+    } catch (e) {
+      fail(e);
+      return null;
+    }
+  }
 
   function persist(next) {
     if (mode === "demo") {
@@ -595,7 +672,9 @@ function App() {
   // ── Views ──
 
   const openOperator = () =>
-    user?.role === "operator"
+    user?.role === "admin"
+      ? go("admin", { page: "overview" })
+      : user?.role === "operator"
       ? navigate({ page: "overview" })
       : openAuth(
           "operator",
@@ -670,6 +749,24 @@ function App() {
         onUseDemo={switchToDemo}
         onLogout={logout}
         onDiscover={() => go("discover")}
+        loadReviews={() => request("/api/operator/reviews")}
+        onReply={replyToReview}
+      />
+    );
+  } else if (siteView === "admin" && user?.role === "admin") {
+    page = (
+      <AdminPortal
+        user={user}
+        route={route}
+        navigate={(next) => go("admin", next)}
+        request={request}
+        error={error}
+        clearError={() => setError("")}
+        onError={fail}
+        onToast={setToast}
+        onTrailsChanged={loadTrails}
+        onLogout={logout}
+        onDiscover={() => go("discover")}
       />
     );
   } else if (siteView === "trail" && trails[route.trail]) {
@@ -682,6 +779,7 @@ function App() {
         demo={publicTrips === null}
         user={user}
         onBook={startBooking}
+        loadReviews={(code) => request(`/api/trails/${code}/reviews`)}
       />
     );
   } else if (siteView === "book" && user?.role === "hiker") {
@@ -737,6 +835,8 @@ function App() {
         clearError={() => setError("")}
         onCancel={cancelBooking}
         onBack={() => go("bookings")}
+        onReview={saveReview}
+        onDeleteReview={deleteReview}
       />
     );
   } else {

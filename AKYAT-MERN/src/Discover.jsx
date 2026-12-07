@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   BadgeCheck,
   CalendarDays,
@@ -7,94 +7,35 @@ import {
   Mountain,
   Search,
   ShieldCheck,
+  Star,
   Ticket,
-  X,
 } from "lucide-react";
-import { trails, currency, dateLabel, tripStatus, todayISO } from "./data";
+import { trails, dateLabel, difficultyBand, todayISO } from "./data";
+import { trailName } from "./Operator";
 import "./discover.css";
 
-const catalog = [
-  {
-    name: "Mt. Pulag via Ambangeg",
-    location: "Bokod, Benguet",
-    province: "Benguet",
-    grade: "Minor 3/9",
-    band: "minor",
-    height: 2922,
-    image: "mt-pulag-ambangeg.jpg",
-    description:
-      "The gentlest route up Luzon’s highest peak: pine forest, then dwarf bamboo, then a sea of clouds.",
-    trail: 0,
-  },
-  {
-    name: "Mt. Pulag via Akiki",
-    location: "Kabayan, Benguet",
-    province: "Benguet",
-    grade: "Major 7/9",
-    band: "major",
-    height: 2922,
-    image: "mt-pulag-akiki.jpg",
-    description:
-      "A steep, demanding approach through pine slopes and mossy forest to the Pulag summit.",
-    trail: 3,
-  },
-  {
-    name: "Mt. Ugo Traverse",
-    location: "Itogon, Benguet",
-    province: "Benguet",
-    grade: "Moderate 5/9",
-    band: "moderate",
-    height: 2150,
-    image: "mt-ugo-traverse.jpg",
-    description:
-      "Pine forest and ridgeline walking from Kayapa, Nueva Vizcaya, down toward Itogon.",
-    trail: 2,
-  },
-  {
-    name: "Mt. Ulap Eco-Trail",
-    location: "Itogon, Benguet",
-    province: "Benguet",
-    grade: "Minor 3/9",
-    band: "minor",
-    height: 1846,
-    image: "mt-ulap.jpg",
-    description:
-      "Grassland and pine ridges with views across the Cordilleras and old burial caves.",
-    trail: 1,
-  },
-  {
-    name: "Mt. Batulao via New Trail",
-    location: "Nasugbu, Batangas",
-    province: "Batangas",
-    grade: "Moderate 4/9",
-    band: "moderate",
-    height: 811,
-    image: null,
-    description:
-      "Open grassland ridges with wide views of Batangas, a day hike about two hours from Manila.",
-    trail: null,
-  },
-  {
-    name: "Mt. Daraitan",
-    location: "Tanay, Rizal",
-    province: "Rizal",
-    grade: "Moderate 4/9",
-    band: "moderate",
-    height: 739,
-    image: null,
-    description:
-      "Tropical forest and limestone outcrops above the Daraitan River, with Sierra Madre views.",
-    trail: null,
-  },
-];
+/** Discover's cards, built from the trail catalog (the API's once it loads). */
+const catalog = () =>
+  trails.flatMap((t, code) => {
+    if (!t) return [];
+    const band = difficultyBand(t.level);
+    return [{
+      ...t,
+      name: trailName(t),
+      band,
+      grade: `${band[0].toUpperCase() + band.slice(1)} ${t.level}/9`,
+      height: t.masl,
+      trail: code,
+    }];
+  });
 const heights = { low: [0, 1000], mid: [1000, 2000], high: [2000, Infinity] };
 export function Discover({ header, trips, onOperator, onTrail }) {
   const [query, setQuery] = useState("");
   const [province, setProvince] = useState("");
   const [difficulty, setDifficulty] = useState("");
   const [height, setHeight] = useState("");
-  const [selected, setSelected] = useState(null);
-  const shown = catalog.filter(
+  const cards = catalog();
+  const shown = cards.filter(
     (t) =>
       (!query || `${t.name} ${t.location}`.toLowerCase().includes(query.toLowerCase())) &&
       (!province || t.province === province) &&
@@ -161,9 +102,9 @@ export function Discover({ header, trips, onOperator, onTrail }) {
               </span>
               <select value={province} onChange={(e) => setProvince(e.target.value)}>
                 <option value="">Anywhere</option>
-                <option>Benguet</option>
-                <option>Batangas</option>
-                <option>Rizal</option>
+                {[...new Set(cards.map((t) => t.province))].sort().map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
               </select>
             </label>
             <label>
@@ -235,7 +176,7 @@ export function Discover({ header, trips, onOperator, onTrail }) {
                 <article key={t.name} className="discover-card">
                   <div className="discover-card-image">
                     {t.image ? (
-                      <img src={"/trails/" + t.image} alt={`${t.name} landscape`} />
+                      <img src={"/trails/" + t.image} alt={`${t.name} landscape`} loading="lazy" />
                     ) : (
                       <div
                         className="discover-card-placeholder"
@@ -256,7 +197,13 @@ export function Discover({ header, trips, onOperator, onTrail }) {
                         <CalendarDays size={16} />
                         {departure ? dateLabel(departure.date) : "New dates soon"}
                       </span>
-                      <button onClick={() => (t.trail == null ? setSelected(t) : onTrail(t.trail))}>
+                      {t.reviews > 0 && (
+                        <span aria-label={`Rated ${t.rating} out of 5 from ${t.reviews} reviews`}>
+                          <Star size={16} aria-hidden="true" />
+                          {t.rating} ({t.reviews})
+                        </span>
+                      )}
+                      <button onClick={() => onTrail(t.trail)}>
                         View trail <span aria-hidden="true">→</span>
                       </button>
                     </div>
@@ -293,79 +240,6 @@ export function Discover({ header, trips, onOperator, onTrail }) {
       <footer className="discover-footer">
         AkyatPH <span>Guided climbs in the Philippines</span>
       </footer>
-      {selected && (
-        <TrailDialog onClose={() => setSelected(null)}>
-          <div className="discover-dialog-content">
-            <button
-              className="discover-close"
-              onClick={() => setSelected(null)}
-              aria-label="Close trail details"
-            >
-              <X size={20} />
-            </button>
-            {selected.image ? (
-              <img src={"/trails/" + selected.image} alt="" />
-            ) : (
-              <div className="discover-dialog-placeholder">
-                <Mountain size={50} />
-              </div>
-            )}
-            <div>
-              <span className="discover-dialog-grade">
-                {selected.grade} · {selected.height.toLocaleString("en-PH")} MASL
-              </span>
-              <h2 id="trail-dialog-title">{selected.name}</h2>
-              <p>
-                <MapPin size={16} />
-                {selected.location}
-              </p>
-              <p>{selected.description}</p>
-              <h3>Scheduled trips</h3>
-              {upcomingFor(selected.trail).map((t) => (
-                  <button className="discover-departure" key={t.id} onClick={() => onTrail(t.trail)}>
-                    <span>
-                      <strong>{dateLabel(t.date)}</strong>
-                      <small>
-                        {t.title} · {tripStatus(t)}
-                      </small>
-                    </span>
-                    <span>{currency(t.price)}</span>
-                  </button>
-                ))}
-              {!tripFor(selected.trail) && <p>No open trips are scheduled yet.</p>}
-            </div>
-          </div>
-        </TrailDialog>
-      )}
     </div>
-  );
-}
-
-/** A modal dialog: it traps focus, closes on Escape or a click on the shade, and returns focus on close. */
-function TrailDialog({ onClose, children }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    const opener = document.activeElement;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      // React has already removed the dialog, so the browser can't restore focus on its own.
-      if (opener?.isConnected) opener.focus();
-    };
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className="discover-dialog"
-      aria-labelledby="trail-dialog-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      <div className="discover-dialog-shade" onClick={onClose} />
-      {children}
-    </dialog>
   );
 }

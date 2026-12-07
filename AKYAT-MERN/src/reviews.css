@@ -1,0 +1,120 @@
+.rv-stars {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--color-line-strong);
+}
+.rv-stars .on {
+  color: var(--color-amber);
+  fill: var(--color-amber);
+}
+.rv-card {
+  padding: 16px 0;
+  border-top: 1px solid var(--color-line);
+}
+.rv-card:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.rv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.rv-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.rv-meta strong {
+  color: var(--color-ink);
+}
+.rv-body {
+  margin: 8px 0 0;
+  color: var(--color-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.rv-reply {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--color-primary);
+  border-radius: 8px;
+  background: var(--color-primary-soft);
+}
+.rv-reply p:last-child {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.rv-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--color-body);
+}
+.rv-form {
+  display: grid;
+  gap: 10px;
+}
+.rv-picker {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rv-picker legend,
+.rv-label {
+  margin-bottom: 6px;
+  color: var(--color-ink);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.rv-picker label {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  color: var(--color-line-strong);
+  cursor: pointer;
+}
+.rv-picker label.on {
+  color: var(--color-amber);
+}
+.rv-picker label.on svg {
+  fill: var(--color-amber);
+}
+.rv-picker input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.rv-picker label:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.rv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+@media (hover: hover) {
+  .rv-picker label:hover {
+    background: var(--color-surface-sunken);
+    color: var(--color-amber);
+  }
+}

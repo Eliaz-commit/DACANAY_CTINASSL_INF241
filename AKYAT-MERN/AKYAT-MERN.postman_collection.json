@@ -1,422 +1,1121 @@
 {
- "info": {
-  "name": "AKYAT MERN Activity — Accounts, Trips, and Bookings",
-  "description": "Requests 1-4 sign up and log in both accounts (operator and hiker); run them first. Then run 5-14 in order for trips and bookings, and 15-16 to edit and delete the hiker account. Change email and hikerEmail to unused addresses before re-running the sign-ups, and set password. MongoDB and npm run server must be running.",
-  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
- },
- "variable": [
-  {
-   "key": "baseUrl",
-   "value": "http://127.0.0.1:4100"
+  "info": {
+    "name": "AKYAT MERN Activity — Accounts, Trips, Bookings, Reviews, and Admin",
+    "description": "Before running: sign up an account for adminEmail in the app (or with a sign-up request), then run `npm run make-admin -- <adminEmail>`. Set password (8+ characters; the admin uses the same one) and change email and hikerEmail to unused addresses. Run 1-34 in order: 1-7 create the accounts and verify the operator, 8-16 trips and bookings, 17-22 reviews, 23-30 admin, 31-34 cleanup and the hiker account. MongoDB and npm run server must be running.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  {
-   "key": "email",
-   "value": "student@example.com"
-  },
-  {
-   "key": "password",
-   "value": ""
-  },
-  {
-   "key": "token",
-   "value": ""
-  },
-  {
-   "key": "tripId",
-   "value": ""
-  },
-  {
-   "key": "hikerEmail",
-   "value": "hiker@example.com"
-  },
-  {
-   "key": "hikerToken",
-   "value": ""
-  },
-  {
-   "key": "bookingId",
-   "value": ""
-  }
- ],
- "item": [
-  {
-   "name": "1. POST Sign up (operator)",
-   "request": {
-    "method": "POST",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": "{{baseUrl}}/api/auth/signup",
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"name\": \"Elijah Ashby Dacanay\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"operator\"\n}"
-    }
-   },
-   "event": [
+  "variable": [
     {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "if (pm.response.code === 201) pm.collectionVariables.set('token', pm.response.json().token);"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "2. POST Log in (operator)",
-   "request": {
-    "method": "POST",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": "{{baseUrl}}/api/auth/login",
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "if (pm.response.code === 200) pm.collectionVariables.set('token', pm.response.json().token);"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "3. POST Sign up (hiker)",
-   "request": {
-    "method": "POST",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": "{{baseUrl}}/api/auth/signup",
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"name\": \"Bea Ramirez\",\n  \"email\": \"{{hikerEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"hiker\"\n}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "if (pm.response.code === 201) pm.collectionVariables.set('hikerToken', pm.response.json().token);"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "4. POST Log in (hiker)",
-   "request": {
-    "method": "POST",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": "{{baseUrl}}/api/auth/login",
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"email\": \"{{hikerEmail}}\",\n  \"password\": \"{{password}}\"\n}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "if (pm.response.code === 200) pm.collectionVariables.set('hikerToken', pm.response.json().token);"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "5. GET My trips",
-   "request": {
-    "method": "GET",
-    "header": [],
-    "url": "{{baseUrl}}/api/trips",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{token}}",
-       "type": "string"
-      }
-     ]
-    }
-   }
-  },
-  {
-   "name": "6. POST Create trip",
-   "request": {
-    "method": "POST",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": "{{baseUrl}}/api/trips",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{token}}",
-       "type": "string"
-      }
-     ]
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:4100"
     },
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"title\": \"Mt. Pulag Sunrise Hike\",\n  \"trail\": 0,\n  \"date\": \"2027-01-15\",\n  \"duration\": \"Day hike\",\n  \"price\": 1500,\n  \"capacity\": 12,\n  \"status\": \"Open\",\n  \"meeting\": \"Baguio City\",\n  \"notes\": \"Bring a jacket.\"\n}"
-    }
-   },
-   "event": [
     {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "if (pm.response.code === 201) pm.collectionVariables.set('tripId', pm.response.json().id);"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "7. PUT Update trip",
-   "request": {
-    "method": "PUT",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": "{{baseUrl}}/api/trips/{{tripId}}",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{token}}",
-       "type": "string"
-      }
-     ]
+      "key": "email",
+      "value": "student@example.com"
     },
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"title\": \"Mt. Pulag Sunrise Hike - Updated\",\n  \"trail\": 0,\n  \"date\": \"2027-01-15\",\n  \"duration\": \"Day hike\",\n  \"price\": 1700,\n  \"capacity\": 15,\n  \"status\": \"Open\",\n  \"meeting\": \"Baguio City\",\n  \"notes\": \"Bring a jacket and water.\"\n}"
-    }
-   }
-  },
-  {
-   "name": "8. GET Open trips (public)",
-   "request": {
-    "method": "GET",
-    "header": [],
-    "url": "{{baseUrl}}/api/expeditions"
-   }
-  },
-  {
-   "name": "9. POST Book the trip (hiker)",
-   "request": {
-    "method": "POST",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": "{{baseUrl}}/api/bookings",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{hikerToken}}",
-       "type": "string"
-      }
-     ]
-    },
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"tripId\": \"{{tripId}}\",\n  \"hikers\": [\n    \"Bea Ramirez\",\n    \"Ana Ramirez\"\n  ]\n}"
-    }
-   },
-   "event": [
     {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "if (pm.response.code === 201) pm.collectionVariables.set('bookingId', pm.response.json().id);"
+      "key": "hikerEmail",
+      "value": "hiker@example.com"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@example.com"
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "hikerToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "operatorId",
+      "value": ""
+    },
+    {
+      "key": "tripId",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "secondBookingId",
+      "value": ""
+    },
+    {
+      "key": "reviewId",
+      "value": ""
+    },
+    {
+      "key": "trailCode",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. POST Sign up (operator)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/signup",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Elijah Ashby Dacanay\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"operator\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set('token', pm.response.json().token);"
+            ]
+          }
+        }
       ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "10. GET My bookings (hiker)",
-   "request": {
-    "method": "GET",
-    "header": [],
-    "url": "{{baseUrl}}/api/bookings",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{hikerToken}}",
-       "type": "string"
-      }
-     ]
-    }
-   }
-  },
-  {
-   "name": "11. GET Trip manifest (operator)",
-   "request": {
-    "method": "GET",
-    "header": [],
-    "url": "{{baseUrl}}/api/trips/{{tripId}}/bookings",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{token}}",
-       "type": "string"
-      }
-     ]
-    }
-   }
-  },
-  {
-   "name": "12. POST Cancel booking (hiker)",
-   "request": {
-    "method": "POST",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": "{{baseUrl}}/api/bookings/{{bookingId}}/cancel",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{hikerToken}}",
-       "type": "string"
-      }
-     ]
     },
-    "body": {
-     "mode": "raw",
-     "raw": "{}"
-    }
-   }
-  },
-  {
-   "name": "13. DELETE Trip",
-   "request": {
-    "method": "DELETE",
-    "header": [],
-    "url": "{{baseUrl}}/api/trips/{{tripId}}",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{token}}",
-       "type": "string"
-      }
-     ]
-    }
-   }
-  },
-  {
-   "name": "14. GET My trips after deletion",
-   "request": {
-    "method": "GET",
-    "header": [],
-    "url": "{{baseUrl}}/api/trips",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{token}}",
-       "type": "string"
-      }
-     ]
-    }
-   }
-  },
-  {
-   "name": "15. PUT Edit account (hiker)",
-   "request": {
-    "method": "PUT",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "url": "{{baseUrl}}/api/auth/me",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{hikerToken}}",
-       "type": "string"
-      }
-     ]
+    {
+      "name": "2. POST Log in (operator)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.collectionVariables.set('token', pm.response.json().token);"
+            ]
+          }
+        }
+      ]
     },
-    "body": {
-     "mode": "raw",
-     "raw": "{\n  \"name\": \"Bea R. Santos\",\n  \"email\": \"updated.{{hikerEmail}}\"\n}"
+    {
+      "name": "3. POST Sign up (hiker)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/signup",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Bea Ramirez\",\n  \"email\": \"{{hikerEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"hiker\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set('hikerToken', pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. POST Log in (hiker)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{hikerEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.collectionVariables.set('hikerToken', pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. GET Me (operator, unverified)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/me",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.collectionVariables.set('operatorId', pm.response.json().user.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. POST Log in (admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.collectionVariables.set('adminToken', pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. PUT Verify operator (admin)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/operators/{{operatorId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"verified\": true\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. GET My trips",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. POST Create trip",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trips",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Mt. Pulag Sunrise Hike\",\n  \"trail\": 0,\n  \"date\": \"2027-01-15\",\n  \"duration\": \"Day hike\",\n  \"price\": 1500,\n  \"capacity\": 12,\n  \"status\": \"Open\",\n  \"meeting\": \"Baguio City\",\n  \"notes\": \"Bring a jacket.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set('tripId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. PUT Update trip",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Mt. Pulag Sunrise Hike - Updated\",\n  \"trail\": 0,\n  \"date\": \"2027-01-15\",\n  \"duration\": \"Day hike\",\n  \"price\": 1700,\n  \"capacity\": 15,\n  \"status\": \"Open\",\n  \"meeting\": \"Baguio City\",\n  \"notes\": \"Bring a jacket and water.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. GET Open trips (public)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/expeditions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. POST Book the trip (hiker)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/bookings",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{hikerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tripId\": \"{{tripId}}\",\n  \"hikers\": [\n    \"Bea Ramirez\",\n    \"Ana Ramirez\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set('bookingId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. GET My bookings (hiker)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/bookings",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{hikerToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. GET Trip manifest (operator)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}/bookings",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. POST Book again (hiker)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/bookings",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{hikerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tripId\": \"{{tripId}}\",\n  \"hikers\": [\n    \"Carlo Cruz\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set('secondBookingId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. POST Cancel second booking (hiker)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/bookings/{{secondBookingId}}/cancel",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{hikerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17. PUT Move trip into the past (operator)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Mt. Pulag Sunrise Hike - Updated\",\n  \"trail\": 0,\n  \"date\": \"2026-11-15\",\n  \"duration\": \"Day hike\",\n  \"price\": 1700,\n  \"capacity\": 15,\n  \"status\": \"Open\",\n  \"meeting\": \"Baguio City\",\n  \"notes\": \"Bring a jacket and water.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18. POST Review the trip (hiker)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/bookings/{{bookingId}}/review",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{hikerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 4,\n  \"body\": \"Cold at the summit but the sunrise was worth it.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set('reviewId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19. PUT Edit review (hiker)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/reviews/{{reviewId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{hikerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rating\": 5,\n  \"body\": \"Worth every step. Our guide was patient with first-timers.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20. GET Trail reviews (public)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trails/0/reviews"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21. GET My reviews (operator)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/operator/reviews",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22. PUT Reply to review (operator)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/operator/reviews/{{reviewId}}/reply",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reply\": \"Salamat, Bea! See you on the next climb.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23. GET Trails (public)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trails"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24. POST Add trail (admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/trails",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Mt. Pinatubo\",\n  \"route\": \"Crater trail\",\n  \"location\": \"Capas, Tarlac\",\n  \"province\": \"Tarlac\",\n  \"masl\": 1486,\n  \"level\": 3,\n  \"typicalDays\": 1,\n  \"image\": \"\",\n  \"description\": \"Lahar canyons to a turquoise crater lake.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set('trailCode', pm.response.json().code);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25. PUT Edit trail (admin)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/trails/{{trailCode}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Mt. Pinatubo\",\n  \"route\": \"Crater trail\",\n  \"location\": \"Capas, Tarlac\",\n  \"province\": \"Tarlac\",\n  \"masl\": 1486,\n  \"level\": 4,\n  \"typicalDays\": 1,\n  \"image\": \"\",\n  \"description\": \"Lahar canyons to a turquoise crater lake.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26. DELETE Trail (admin)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/trails/{{trailCode}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27. GET Overview (admin)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/overview",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28. GET All bookings (admin)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/admin/bookings",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29. DELETE Review (admin)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/reviews/{{reviewId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "30. POST Cancel booking (admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/admin/bookings/{{bookingId}}/cancel",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "31. DELETE Trip",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips/{{tripId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "32. GET My trips after deletion",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/trips",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "33. PUT Edit account (hiker)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/me",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{hikerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Bea R. Santos\",\n  \"email\": \"updated.{{hikerEmail}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "34. DELETE Account (hiker)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/me",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{hikerToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
     }
-   }
-  },
-  {
-   "name": "16. DELETE Account (hiker)",
-   "request": {
-    "method": "DELETE",
-    "header": [],
-    "url": "{{baseUrl}}/api/auth/me",
-    "auth": {
-     "type": "bearer",
-     "bearer": [
-      {
-       "key": "token",
-       "value": "{{hikerToken}}",
-       "type": "string"
-      }
-     ]
-    }
-   }
-  }
- ]
+  ]
 }

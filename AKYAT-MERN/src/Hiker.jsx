@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
   CalendarCheck,
@@ -23,9 +23,11 @@ import {
   endDate,
   plural,
   todayISO,
+  trailPhoto,
   trails,
   tripLength,
 } from "./data";
+import { RatingSummary, ReviewCard, ReviewForm } from "./Reviews";
 import { Dialog, Difficulty, EmptyState, Masl, Pill, trailName } from "./Operator";
 import "./hiker.css";
 
@@ -40,7 +42,9 @@ export function bookingState(booking, today = todayISO()) {
   if (booking.status === "Cancelled")
     return booking.cancelledBy === "operator"
       ? { label: "Cancelled by operator", tone: "danger" }
-      : { label: "Cancelled", tone: "neutral" };
+      : booking.cancelledBy === "admin"
+        ? { label: "Cancelled by AkyatPH", tone: "danger" }
+        : { label: "Cancelled", tone: "neutral" };
   if (booking.trip && endDate(booking.trip) < today) return { label: "Completed", tone: "neutral" };
   return { label: "Confirmed", tone: "success" };
 }
@@ -59,7 +63,7 @@ export function SiteHeader({ user, onHome, onOperator, onSignIn, onBookings }) {
           <button type="button" className="hk-nav-hide" onClick={onHome}>
             Discover
           </button>
-          {user?.role !== "hiker" && (
+          {!user && (
             <button type="button" onClick={onOperator}>
               For operators
             </button>
@@ -74,9 +78,9 @@ export function SiteHeader({ user, onHome, onOperator, onSignIn, onBookings }) {
               My bookings
             </button>
           )}
-          {user?.role === "operator" && (
+          {(user?.role === "operator" || user?.role === "admin") && (
             <button type="button" className="discover-sign-in" onClick={onOperator}>
-              Operator portal
+              {user.role === "admin" ? "Admin" : "Operator portal"}
             </button>
           )}
         </nav>
@@ -100,7 +104,7 @@ function TripPill({ trip }) {
 
 // ── Trail page (capstone: (site)/trails/[slug]) ───────────────────────────────────
 
-export function TrailPage({ header, trailIndex, trips, user, demo, onBook }) {
+export function TrailPage({ header, trailIndex, trips, user, demo, onBook, loadReviews }) {
   const trail = trails[trailIndex];
   const today = todayISO();
   const departures = trips
@@ -113,12 +117,12 @@ export function TrailPage({ header, trailIndex, trips, user, demo, onBook }) {
   const trip = departures.find((t) => t.id === selectedId) ?? null;
   const seatsLeft = trip ? trip.capacity - trip.booked : 0;
   const bookable = trip && seatsLeft > 0 && trip.date > today && isRealId(trip.id);
-  const blocked = user?.role === "operator";
+  const blocked = Boolean(user) && user.role !== "hiker";
   // Why a chosen, open departure still can't be booked; shown beside the button, not only further down the page.
   const reason = !trip || seatsLeft <= 0
     ? null
     : blocked
-      ? "Operator accounts can't book."
+      ? "Only hiker accounts can book."
       : !isRealId(trip.id)
         ? "Sample trip. Start the API server to book."
         : null;
@@ -156,7 +160,7 @@ export function TrailPage({ header, trailIndex, trips, user, demo, onBook }) {
       {header}
       <main>
         <section className="hk-hero">
-          <img src={`/trails/${trail.image}`} alt={trailName(trail)} />
+          <img src={trailPhoto(trail)} alt={trailName(trail)} />
           <div className="hk-hero-scrim" />
           <div className="hk-hero-inner">
             <span className="hk-hero-tag">
@@ -193,6 +197,7 @@ export function TrailPage({ header, trailIndex, trips, user, demo, onBook }) {
               <h2 className="hk-h2">About this trail</h2>
               <p className="hk-body">{trail.description}</p>
             </section>
+
 
             <section>
               <div className="hk-section-head">
@@ -282,6 +287,7 @@ export function TrailPage({ header, trailIndex, trips, user, demo, onBook }) {
                 )}
               </section>
             )}
+            {!demo && <TrailReviews code={trailIndex} trail={trail} loadReviews={loadReviews} />}
           </div>
 
           <aside className="hk-aside">
@@ -289,7 +295,7 @@ export function TrailPage({ header, trailIndex, trips, user, demo, onBook }) {
               {priceBlock}
               {bookButton}
               {blocked ? (
-                <p className="hk-fine">Operator accounts can't book. Sign in with a hiker account to book a seat.</p>
+                <p className="hk-fine">Only hiker accounts can book. Sign in with a hiker account to book a seat.</p>
               ) : (
                 <p className="hk-fine">
                   <ShieldCheck size={16} aria-hidden="true" />
@@ -416,7 +422,7 @@ export function BookPage({ header, trip, user, busy, error, onSubmit, onBack }) 
 
           <aside className="hk-column">
             <section className="op-card" style={{ overflow: "hidden" }}>
-              <img className="hk-summary-photo" src={`/trails/${trail.image}`} alt="" />
+              <img className="hk-summary-photo" src={trailPhoto(trail)} alt="" />
               <div className="hk-summary">
                 <h2 className="hk-h2">{trip.title}</h2>
                 <p className="hk-muted">
@@ -480,7 +486,7 @@ function BookingCard({ booking, onOpen, today }) {
     <li>
       <button type="button" className="hk-booking" onClick={() => onOpen(booking)}>
         {trail ? (
-          <img src={`/trails/${trail.image}`} alt="" />
+          <img src={trailPhoto(trail)} alt="" />
         ) : (
           <span className="hk-booking-placeholder">
             <Mountain size={28} aria-hidden="true" />
@@ -712,8 +718,10 @@ export function AccountPage({ header, user, busy, error, clearError, onSave, onD
 
 // ── One booking (capstone: (site)/bookings/[id]) ────────────────────────────────────
 
-export function BookingDetail({ header, booking, busy, error, clearError, onCancel, onBack }) {
+export function BookingDetail({ header, booking, busy, error, clearError, onCancel, onBack, onReview, onDeleteReview }) {
   const [confirm, setConfirm] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const today = todayISO();
   if (booking === undefined) return <div className="hk-page">{header}</div>;
   if (!booking) {
@@ -792,10 +800,50 @@ export function BookingDetail({ header, booking, busy, error, clearError, onCanc
         {booking.cancelledBy === "operator" && (
           <p className="op-notice">The operator cancelled this trip, so your booking was cancelled too.</p>
         )}
+        {booking.cancelledBy === "admin" && <p className="op-notice">AkyatPH cancelled this booking.</p>}
         {!trip && <p className="op-notice neutral">The operator removed this trip after it was cancelled.</p>}
 
         <div className="hk-grid detail">
           <div className="hk-column">
+            {state.label === "Completed" && (
+              <section className="op-card pad">
+                <h2 className="hk-h2">{booking.review ? "Your review" : "How was the climb?"}</h2>
+                {booking.review && !editing ? (
+                  <ReviewCard review={booking.review}>
+                    <div className="rv-actions">
+                      <button type="button" className="op-btn danger sm" onClick={() => setDeleting(true)}>
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        className="op-btn secondary sm"
+                        onClick={() => {
+                          clearError();
+                          setEditing(true);
+                        }}
+                      >
+                        Edit review
+                      </button>
+                    </div>
+                  </ReviewCard>
+                ) : (
+                  <>
+                    {!booking.review && (
+                      <p className="hk-muted">Rate the trip for other hikers. {trip.operator} can reply.</p>
+                    )}
+                    <ReviewForm
+                      initial={booking.review}
+                      busy={busy}
+                      error={error}
+                      onSubmit={async (form) => {
+                        if (await onReview(booking, form)) setEditing(false);
+                      }}
+                      onCancel={booking.review ? () => setEditing(false) : null}
+                    />
+                  </>
+                )}
+              </section>
+            )}
             <section className="op-card pad">
               <h2 className="hk-h2">Your party</h2>
               <ol className="hk-party">
@@ -809,7 +857,7 @@ export function BookingDetail({ header, booking, busy, error, clearError, onCanc
             </section>
             {trail && (
               <section className="op-card">
-                <img className="op-trail-photo" src={`/trails/${trail.image}`} alt={trailName(trail)} />
+                <img className="op-trail-photo" src={trailPhoto(trail)} alt={trailName(trail)} />
                 <div className="op-trail-body">
                   <h2>{trailName(trail)}</h2>
                   <div className="op-chips">
@@ -862,6 +910,32 @@ export function BookingDetail({ header, booking, busy, error, clearError, onCanc
       </main>
       <SiteFooter />
 
+      {deleting && (
+        <Dialog
+          title="Delete your review?"
+          busy={busy}
+          onClose={() => setDeleting(false)}
+          footer={
+            <>
+              <button type="button" className="op-btn secondary" disabled={busy} onClick={() => setDeleting(false)}>
+                Keep it
+              </button>
+              <button
+                type="button"
+                className="op-btn danger-solid"
+                disabled={busy}
+                onClick={async () => {
+                  if (await onDeleteReview(booking)) setDeleting(false);
+                }}
+              >
+                {busy ? "Deleting…" : "Delete review"}
+              </button>
+            </>
+          }
+        >
+          <p>Your review and any reply from the operator disappear from the trail page. This can&apos;t be undone.</p>
+        </Dialog>
+      )}
       {confirm && (
         <Dialog
           title="Cancel this booking?"
@@ -897,5 +971,29 @@ export function BookingDetail({ header, booking, busy, error, clearError, onCanc
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** Reviews of a trail from hikers who went, newest first. */
+function TrailReviews({ code, trail, loadReviews }) {
+  const [reviews, setReviews] = useState(undefined); // undefined: loading, null: failed
+  useEffect(() => {
+    loadReviews(code).then(setReviews, () => setReviews(null));
+  }, [code]);
+  return (
+    <section className="op-card pad">
+      <h2 className="hk-h2">Reviews</h2>
+      <div style={{ marginTop: 8 }}>
+        <RatingSummary rating={trail.rating} count={trail.reviews ?? 0} />
+      </div>
+      {reviews === null && <p className="hk-muted">Reviews couldn&apos;t load. Refresh to try again.</p>}
+      {reviews?.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          {reviews.map((r) => (
+            <ReviewCard key={r.id} review={r} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

@@ -16,7 +16,8 @@ export function validateTrip(input) {
     trip[key] = input[key].trim();
   }
   for (const [key, min, max] of [
-    ["trail", 0, 3],
+    // A trail code; the API checks it exists in the trails collection.
+    ["trail", 0, 9999],
     ["capacity", 1, 500],
     ["booked", 0, 500],
     ["price", 0, 1000000],
@@ -45,6 +46,42 @@ export function validateTrip(input) {
   if (!["Day hike", "2 days / 1 night", "3 days / 2 nights"].includes(input.duration))
     throw new Error("Choose a valid duration.");
   return { ...trip, date: input.date, status: input.status, duration: input.duration };
+}
+
+const text = (value, label, max, required = true) => {
+  const s = typeof value === "string" ? value.trim() : "";
+  if ((required && !s) || s.length > max) throw new Error(`Enter ${label} (up to ${max} characters).`);
+  return s;
+};
+const whole = (value, label, min, max) => {
+  if (!Number.isInteger(value) || value < min || value > max) throw new Error(`Enter ${label} from ${min} to ${max}.`);
+  return value;
+};
+/** Photos bundled in public/trails. */
+export const TRAIL_PHOTOS = ["mt-pulag-ambangeg.jpg", "mt-ulap.jpg", "mt-ugo-traverse.jpg", "mt-pulag-akiki.jpg"];
+
+/** A trail an admin adds or edits. The code is assigned by the API, never sent. */
+export function validateTrail(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("A trail object is required.");
+  if (input.image != null && input.image !== "" && !TRAIL_PHOTOS.includes(input.image))
+    throw new Error("Choose one of the bundled trail photos, or none.");
+  return {
+    name: text(input.name, "the mountain's name", 60),
+    route: text(input.route, "the route", 60),
+    location: text(input.location, "the town and province", 80),
+    province: text(input.province, "the province", 40),
+    masl: whole(input.masl, "the summit height in meters", 1, 9000),
+    level: whole(input.level, "a difficulty", 1, 9),
+    typicalDays: whole(input.typicalDays, "the usual number of days", 1, 3),
+    image: input.image || null,
+    description: text(input.description, "a description", 400),
+  };
+}
+
+/** A hiker's review of a finished trip. */
+export function validateReview(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("A review object is required.");
+  return { rating: whole(input.rating, "a rating", 1, 5), body: text(input.body, "your review", 1000) };
 }
 
 export const MAX_PARTY = 10;

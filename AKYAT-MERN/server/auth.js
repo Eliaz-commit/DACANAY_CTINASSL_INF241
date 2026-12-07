@@ -6,9 +6,14 @@ export const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Hikers book trips; operators run them. Like the capstone, a new account is a hiker unless it says otherwise. */
 export const ROLES = ["hiker", "operator"];
+/** Admins can't sign up; `npm run make-admin` promotes an existing account. */
+export const ACCOUNT_ROLES = [...ROLES, "admin"];
 
 /** Accounts made before roles existed were all operator accounts. */
-export const roleOf = (user) => (ROLES.includes(user?.role) ? user.role : "operator");
+export const roleOf = (user) => (ACCOUNT_ROLES.includes(user?.role) ? user.role : "operator");
+
+/** New operators wait for an admin; operators from before verification existed count as verified. */
+export const isVerified = (user) => user?.verified !== false;
 
 function cleanEmail(value) {
   const email = typeof value === "string" ? value.trim().toLowerCase() : "";

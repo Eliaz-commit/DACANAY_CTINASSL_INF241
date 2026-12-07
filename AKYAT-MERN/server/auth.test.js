@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hashPassword, roleOf, tokenHash, validateCredentials, validateProfile, verifyPassword } from "./auth.js";
+import { hashPassword, isVerified, roleOf, tokenHash, validateCredentials, validateProfile, verifyPassword } from "./auth.js";
 
 test("signup normalizes email and validates fields", () => {
   assert.deepEqual(validateCredentials({ name: "  Eli  ", email: " ELI@Example.com ", password: "password123" }, true), { name: "Eli", email: "eli@example.com", password: "password123", role: "hiker" });
@@ -20,6 +20,7 @@ test("signup accepts hiker and operator accounts only", () => {
 test("accounts from before roles existed are operators", () => {
   assert.equal(roleOf({}), "operator");
   assert.equal(roleOf({ role: "hiker" }), "hiker");
+  assert.equal(roleOf({ role: "admin" }), "admin");
 });
 test("password hashes verify without storing plaintext", async () => {
   const hash = await hashPassword("password123");
@@ -29,3 +30,8 @@ test("password hashes verify without storing plaintext", async () => {
   assert.equal(await verifyPassword("password123", "invalid"), false);
 });
 test("session token hash is deterministic", () => assert.equal(tokenHash("abc"), tokenHash("abc")));
+test("admins can't sign up, and only operators marked unverified wait for an admin", () => {
+  assert.throws(() => validateCredentials({ name: "Eli", email: "eli@example.com", password: "password123", role: "admin" }, true));
+  assert.equal(isVerified({ role: "operator", verified: false }), false);
+  assert.equal(isVerified({ role: "operator" }), true);
+});

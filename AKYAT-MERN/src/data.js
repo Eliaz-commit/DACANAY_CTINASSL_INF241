@@ -1,10 +1,13 @@
 // Trail facts mirror the AKYAT PH capstone catalog (supabase/seeds/01_catalog.sql).
-// Trips store the trail by its index in this list, so keep the order.
+// The API seeds its trails collection from this list (position = trail code), and the app
+// replaces these entries with the API's once it loads. Trips store the trail code.
+// shortcut: a module-level array the app refills in place; move to React context if trails start changing often.
 export const trails = [
   {
     name: "Mt. Pulag",
     route: "Ambangeg trail",
     location: "Bokod, Benguet",
+    province: "Benguet",
     masl: 2922,
     level: 3,
     typicalDays: 2,
@@ -16,6 +19,7 @@ export const trails = [
     name: "Mt. Ulap",
     route: "Eco-trail traverse",
     location: "Itogon, Benguet",
+    province: "Benguet",
     masl: 1846,
     level: 3,
     typicalDays: 1,
@@ -27,6 +31,7 @@ export const trails = [
     name: "Mt. Ugo",
     route: "Kayapa–Itogon traverse",
     location: "Itogon, Benguet",
+    province: "Benguet",
     masl: 2150,
     level: 5,
     typicalDays: 2,
@@ -38,6 +43,7 @@ export const trails = [
     name: "Mt. Pulag",
     route: "Akiki trail",
     location: "Kabayan, Benguet",
+    province: "Benguet",
     masl: 2922,
     level: 7,
     typicalDays: 3,
@@ -45,7 +51,34 @@ export const trails = [
     description:
       "Nicknamed the “Killer Trail”: Eddet River, the pine slopes of Marlboro Country, then mossy forest before the summit grassland.",
   },
+  {
+    name: "Mt. Batulao",
+    route: "New trail",
+    location: "Nasugbu, Batangas",
+    province: "Batangas",
+    masl: 811,
+    level: 4,
+    typicalDays: 1,
+    image: null,
+    description:
+      "Open grassland ridges with wide views of Batangas, a day hike about two hours from Manila.",
+  },
+  {
+    name: "Mt. Daraitan",
+    route: "Daraitan trail",
+    location: "Tanay, Rizal",
+    province: "Rizal",
+    masl: 739,
+    level: 4,
+    typicalDays: 1,
+    image: null,
+    description:
+      "Tropical forest and limestone outcrops above the Daraitan River, with Sierra Madre views.",
+  },
 ];
+
+/** A trail's photo, or the green mountain placeholder when it has none. */
+export const trailPhoto = (trail) => `/trails/${trail?.image || "placeholder.svg"}`;
 
 // ── Dates ── All dates are YYYY-MM-DD strings in Manila time, like the capstone.
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -53,6 +86,10 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** Today in Manila, as YYYY-MM-DD. */
 export const todayISO = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+
+const MANILA_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
+/** A timestamp's date in Manila, as YYYY-MM-DD. */
+export const manilaDay = (timestamp) => MANILA_DAY.format(new Date(timestamp));
 
 /** YYYY-MM-DD plus some days. */
 export const addDays = (date, days) =>
