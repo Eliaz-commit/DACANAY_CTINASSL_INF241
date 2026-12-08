@@ -254,7 +254,7 @@ function TrailForm({ trail, busy, error, onSave, onClose }) {
     >
       <form
         id="trail-form"
-        className="op-form-grid"
+        className="op-form-main"
         autoComplete="off"
         onSubmit={(event) => {
           event.preventDefault();
