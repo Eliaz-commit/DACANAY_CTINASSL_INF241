@@ -1,7 +1,7 @@
 // /api/bookings: a hiker's bookings, cancelling them, and reviewing a finished trip.
 import { Router } from "express";
 import { randomBytes } from "node:crypto";
-import { manilaToday, tripEndDate, validateBooking, validateReview } from "../validation.js";
+import { MAX_PARTY, manilaToday, tripEndDate, validateBooking, validateReview } from "../validation.js";
 import { requireAuth, requireHiker } from "../middleware/auth.js";
 import { checkId } from "../middleware/params.js";
 import { hikerBooking, populateTrip, reviewOut, withReviews } from "../serializers.js";
@@ -41,6 +41,14 @@ router.post("/", async (req, res) => {
   } catch (error) {
     await Trip.updateOne({ _id: trip._id }, { $inc: { booked: -seats } });
     throw error;
+  }
+  // One hiker holds at most MAX_PARTY seats on a trip, so one account can't take every seat. Counted after
+  // the insert, so parallel requests can't all slip past; if they collide, they all roll back.
+  const held = await Booking.find({ trip: trip._id, hiker: req.user._id, status: "Confirmed" }).select("seats");
+  if (held.reduce((sum, b) => sum + b.seats, 0) > MAX_PARTY) {
+    await Booking.deleteOne({ _id: booking._id });
+    await Trip.updateOne({ _id: trip._id, booked: { $gte: seats } }, { $inc: { booked: -seats } });
+    return res.status(409).json({ error: `You can hold up to ${MAX_PARTY} seats on one trip.` });
   }
   await booking.populate(populateTrip);
   res.status(201).json(hikerBooking(booking));
