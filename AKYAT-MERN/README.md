@@ -178,7 +178,7 @@ Requests without a valid token receive **401**; the wrong account type receives 
 
 The **Forgot password?** link opens a reset form. For this local classroom app, `POST /api/auth/forgot-password` prints a one-use, 15-minute reset link in the `npm run server` terminal. Open that link in the browser and set a new password; existing sessions are invalidated. No email is sent.
 
-**Continue with Google** uses Google's authorization-code flow. A new Google account gets the type selected on the sign-up form; an existing account keeps its type. To enable it, create a Google OAuth client of type **Web application**, add `http://127.0.0.1:4100/api/auth/google/callback` as an authorized redirect URI, and put its client ID and secret in this folder's `.env` file (copy `.env.example`). Restart `npm run server`. If Google requires test users while the consent screen is in testing, add your Google account there. Do not commit `.env`.
+**Continue with Google** uses Google's authorization-code flow. A new Google account gets the type selected on the sign-up form; an existing account keeps its type. The first Google sign-in to an existing email/password account removes that password and signs out its other sessions, because sign-up never proved who owns the email; use **Forgot password** to set a new one. To enable it, create a Google OAuth client of type **Web application**, add `http://127.0.0.1:4100/api/auth/google/callback` as an authorized redirect URI, and put its client ID and secret in this folder's `.env` file (copy `.env.example`). Restart `npm run server`. If Google requires test users while the consent screen is in testing, add your Google account there. Do not commit `.env`.
 
 ### Validation and privacy
 

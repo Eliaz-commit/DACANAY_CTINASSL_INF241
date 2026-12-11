@@ -8,12 +8,14 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
+import { newToken, tokenHash } from "../auth.js";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const DB = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/akyat_api_test";
 const PORT = Number(process.env.TEST_PORT || 4199);
 const BASE = `http://127.0.0.1:${PORT}`;
-const env = { ...process.env, MONGODB_URI: DB, PORT: String(PORT) };
+// Dummy Google credentials so /google/start runs; no test talks to Google.
+const env = { ...process.env, MONGODB_URI: DB, PORT: String(PORT), GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" };
 if (!/test/i.test(new URL(DB).pathname)) throw new Error("TEST_MONGODB_URI must name a database with 'test' in it; this test drops it.");
 
 /** YYYY-MM-DD in Manila, some days from today. */
@@ -81,6 +83,38 @@ test("accounts: sign up, log in, and refuse bad requests", async () => {
   await expect(401, "POST", "/api/auth/login", null, { email: "bea@test.local", password: "wrong-password" });
   await expect(401, "GET", "/api/auth/me");
   assert.equal((await expect(200, "GET", "/api/auth/me", s.bea)).user.role, "hiker");
+});
+
+test("security headers: API responses can't be sniffed, framed, or cached", async () => {
+  const response = await fetch(BASE + "/api/trails");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("google sign-in: a ticket works only in the browser that started the sign-in", async () => {
+  const start = await fetch(BASE + "/api/auth/google/start", { redirect: "manual" });
+  assert.equal(new URL(start.headers.get("location")).host, "accounts.google.com");
+  const setCookie = start.headers.get("set-cookie");
+  assert.match(setCookie, /akyat_google=[a-f0-9]{64};.*HttpOnly/i);
+  assert.match(setCookie, /SameSite=Lax/i);
+  const bind = /akyat_google=([a-f0-9]{64})/.exec(setCookie)[1];
+
+  // A ticket as the callback leaves it, for Bea's account and this browser.
+  const ticket = newToken();
+  const db = await mongoose.createConnection(DB, { serverSelectionTimeoutMS: 5000 }).asPromise();
+  const bea = await db.collection("users").findOne({ email: "bea@test.local" });
+  await db.collection("oauthflows").insertOne({ tokenHash: tokenHash(ticket), userId: bea._id, kind: "ticket", bindHash: tokenHash(bind), expiresAt: new Date(Date.now() + 60000) });
+  await db.close();
+
+  const exchange = (cookie) =>
+    fetch(BASE + "/api/auth/google/exchange", { method: "POST", headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify({ ticket }) });
+  assert.equal((await exchange()).status, 400, "a ticket link sent to someone else's browser");
+  assert.equal((await exchange(`akyat_google=${newToken()}`)).status, 400, "another browser's cookie");
+  const ok = await exchange(`akyat_google=${bind}`);
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).user.email, "bea@test.local");
 });
 
 test("admin: make-admin promotes an account, and only admins reach admin routes", async () => {
@@ -153,6 +187,20 @@ test("bookings: seats are taken atomically and never overbooked", async () => {
   s.carloBooking = (await expect(201, "POST", "/api/bookings", s.carlo, { tripId: s.trip, hikers: ["Carlo Cruz"] })).id;
 });
 
+test("bookings: one hiker can't hold more than 10 seats on a trip", async () => {
+  const big = { ...trip, title: "Ulap day hike", capacity: 30 };
+  big.id = (await expect(201, "POST", "/api/trips", s.op, big)).id;
+  const names = (n) => Array.from({ length: n }, (_, i) => `Hiker ${i + 1}`);
+  await expect(201, "POST", "/api/bookings", s.carlo, { tripId: big.id, hikers: names(8) });
+  await expect(409, "POST", "/api/bookings", s.carlo, { tripId: big.id, hikers: names(3) });
+  await expect(201, "POST", "/api/bookings", s.carlo, { tripId: big.id, hikers: names(2) });
+  await expect(409, "POST", "/api/bookings", s.carlo, { tripId: big.id, hikers: names(1) });
+  assert.equal((await expect(200, "GET", "/api/trips", s.op)).find((t) => t.id === big.id).booked, 10, "refused seats are released");
+  await expect(201, "POST", "/api/bookings", s.bea, { tripId: big.id, hikers: names(1) });
+  await expect(200, "PUT", `/api/trips/${big.id}`, s.op, { ...big, status: "Cancelled" });
+  await expect(204, "DELETE", `/api/trips/${big.id}`, s.op);
+});
+
 test("reviews: only after the trip ends, one per booking, with an operator reply", async () => {
   await expect(409, "POST", `/api/bookings/${s.beaBooking}/review`, s.bea, { rating: 5, body: "Great" });
   await expect(200, "PUT", `/api/trips/${s.trip}`, s.op, { ...trip, date: day(-5) });
@@ -219,4 +267,18 @@ test("hiker account: edit, then delete, and the old token stops working", async 
   await expect(401, "GET", "/api/auth/me", s.carlo);
   await expect(204, "POST", "/api/auth/logout", s.bea);
   await expect(401, "GET", "/api/bookings", s.bea);
+});
+
+// Last, because it uses up this IP's sign-in allowance.
+test("rate limit: repeated sign-in attempts get 429", async () => {
+  const statuses = [];
+  let limited;
+  for (let i = 0; i < 25 && !limited; i++) {
+    const response = await fetch(BASE + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "bea@test.local", password: "wrong-password" }) });
+    statuses.push(response.status);
+    if (response.status === 429) limited = response;
+  }
+  assert.equal(statuses[0], 401);
+  assert.ok(limited, `never limited: ${statuses.join(",")}`);
+  assert.ok(Number(limited.headers.get("retry-after")) > 0);
 });

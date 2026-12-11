@@ -14,9 +14,16 @@ app.disable("x-powered-by");
 app.use(express.json({ limit: "16kb" }));
 // Local classroom API. The token is also usable by Postman without browser Origin headers.
 app.use("/api", (req, res, next) => {
+  // JSON only: never sniffed, framed, cached, or given a Referer (the Google callback URL carries a code).
+  res.set({
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+  });
   if (req.headers.origin && !["http://127.0.0.1:5180", "http://localhost:5180"].includes(req.headers.origin))
     return res.status(403).json({ error: "This local activity accepts requests only from its local UI." });
-  res.set("Cache-Control", "no-store");
   next();
 });
 
